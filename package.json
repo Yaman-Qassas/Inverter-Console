@@ -1,0 +1,11 @@
+{
+  "name": "inverter-console",
+  "version": "2.0.0",
+  "description": "A modern browser app to monitor and control a Voltronic inverter through the WatchPower (ShineMonitor) cloud. No server needed.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node tools/serve.mjs"
+  }
+}

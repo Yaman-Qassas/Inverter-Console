@@ -1,0 +1,1393 @@
+import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API } from './api.js';
+import { lineChart, getZoom, setZoom, onZoom, redrawCharts, formatDayFraction } from './chart.js';
+import { gridTimeline, gridStreak, GRID_ON_VOLTS } from './grid.js';
+import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits } from './format.js';
+
+// ---------------------------------------------------------------- state
+const store = {
+  get(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* storage unavailable: preferences last for this visit only */
+    }
+  },
+};
+const $ = (sel, root = document) => root.querySelector(sel);
+const main = $('#main');
+const state = {
+  api: null,
+  devices: [],
+  sn: null,
+  live: null,
+  liveError: null,
+  loading: false,
+  today: null, // { date, points, at }
+  settings: null, // { fields }
+  values: {}, // setting id -> key
+  pending: new Set(),
+  prefs: loadPrefs(),
+};
+let view = null; // { name, update?, destroy? }
+setPowerUnits(state.prefs.powerUnits);
+const STALE_MS = 20 * 60_000; // ~4 missed uploads
+
+// The cloud's timestamps carry no reliable timezone (the datalogger's clock can be hours
+// off), so freshness is measured with this browser's clock: when did we first see the
+// reading the cloud is serving now?
+function noteReading(live) {
+  const m = live?.metrics || {};
+  const sig = [live?.time, m.pvPower, m.loadPower, m.batteryVoltage, m.batterySoc, m.gridVoltage].join('|');
+  const key = `wpc.seen.${live?.device?.sn || 'default'}`;
+  let rec = null;
+  try {
+    rec = JSON.parse(store.get(key) || 'null');
+  } catch {
+    /* ignore */
+  }
+  if (!rec || rec.sig !== sig) {
+    let at = Date.now();
+    // First visit: a timestamp more than 14 h old can't be a timezone difference.
+    const t = parseLocal(live?.time);
+    if (!rec && t && Date.now() - t.getTime() > 14 * 3600_000) at = t.getTime();
+    rec = { sig, at };
+    store.set(key, JSON.stringify(rec));
+  }
+  state.seenAt = rec.at;
+}
+
+// "Today" as the inverter's clock sees it, so its day history lines up.
+function deviceToday() {
+  const t = state.live?.time;
+  return /^\d{4}-\d{2}-\d{2}/.test(t || '') ? t.slice(0, 10) : ymd(new Date());
+}
+let pollTimer = null;
+
+function loadPrefs() {
+  const d = { batteryKwh: null, refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [] };
+  try {
+    return { ...d, ...JSON.parse(store.get('wpc.prefs') || '{}') };
+  } catch {
+    return d;
+  }
+}
+function savePrefs() {
+  store.set('wpc.prefs', JSON.stringify(state.prefs));
+}
+
+const C = { solar: 'var(--solar)', battery: 'var(--battery)', load: 'var(--load)', grid: 'var(--grid)' };
+const TH = 40; // watts below which a flow counts as idle
+
+// ---------------------------------------------------------------- icons
+const ICON = {
+  solar: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 9h18l3 13H4z"/><path d="M5.5 15.5h21M12.5 9l-1.5 13M19.5 9l1.5 13M16 22v5M11 27h10"/></svg>',
+  grid: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M16 3l-7 26M16 3l7 26M10.5 11h11M9 17h14M7.5 23h17M5 11h22"/></svg>',
+  load: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 14L16 5l11 9v13H5z"/><path d="M17 13l-4 6h5l-3 5" stroke-linecap="round"/></svg>',
+  battery: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="8" width="20" height="20" rx="3"/><path d="M11 8V5h4v3M17 8V5h4v3M11 15h4M19 15h4M21 13v4" stroke-linecap="round"/></svg>',
+  inverter: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="5" width="22" height="22" rx="4"/><path d="M10 13h6M10 20c1.5-2.5 3-2.5 4.5 0s3 2.5 4.5 0 3-2.5 4.5 0" /></svg>',
+  down: '<svg viewBox="0 0 14 14"><path d="M7 2v9M3.5 7.5L7 11l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  right: '<svg viewBox="0 0 14 14"><path d="M2 7h9M7.5 3.5L11 7l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 10.5l3 3 7-7"/></svg>',
+  alert: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3l8 14H2z" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v.5"/></svg>',
+  prev: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg>',
+  next: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.5 4.5L13 10l-5.5 5.5"/></svg>',
+  download: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M4 16h12"/></svg>',
+  refresh: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.5h-3.5"/></svg>',
+};
+
+// ---------------------------------------------------------------- boot
+init();
+
+async function init() {
+  applyTheme();
+  window.addEventListener('hashchange', () => state.api && route());
+  $('#freshness').addEventListener('click', () => refresh(true));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.api) refresh();
+  });
+  const api = resume() || (wantsDemo() ? demo() : null);
+  if (!api) return renderLogin();
+  state.api = api;
+  await start();
+}
+
+async function start() {
+  document.querySelector('.tabs').hidden = false;
+  $('#freshness').hidden = false;
+  main.innerHTML = `<section class="panel hero"><div class="hero-state"><p class="hero-headline"><span class="skeleton">Connecting to your inverter</span></p></div></section>`;
+  try {
+    state.devices = await state.api.devices();
+  } catch (err) {
+    if (err.kind === 'auth') return signOut({ message: `${err.message} Sign in again.`, keepUsername: true });
+    showFatal(err);
+    return;
+  }
+  const saved = store.get('wpc.sn');
+  state.sn = state.devices.find((d) => d.sn === saved)?.sn || state.devices[0]?.sn || null;
+  route();
+  refresh(true);
+}
+
+function signOut({ message = '', keepUsername = false } = {}) {
+  clearTimeout(pollTimer);
+  const username = keepUsername ? savedAccount()?.username || state.api?.username : '';
+  if (state.api?.mode === 'live') forgetAccount();
+  setDemo(false);
+  view?.destroy?.();
+  view = null;
+  Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, today: null, yesterday: null, settings: null, values: {} });
+  $('#banner').hidden = true;
+  renderLogin({ message, username });
+}
+
+function schedule() {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(() => refresh(), state.prefs.refreshSec * 1000);
+}
+
+async function refresh(manual = false) {
+  if (state.loading || !state.api) return;
+  state.loading = true;
+  setFreshness();
+  try {
+    state.live = await state.api.live(state.sn);
+    state.liveError = null;
+    noteReading(state.live);
+    const today = deviceToday();
+    if (!state.today || state.today.date !== today || Date.now() - state.today.at > 5 * 60_000 || manual) {
+      const d = await state.api.day(state.sn, today).catch(() => null);
+      if (d) state.today = { ...d, at: Date.now() };
+    }
+  } catch (err) {
+    if (err.kind === 'auth') {
+      state.loading = false;
+      return signOut({ message: `${err.message} Sign in again.`, keepUsername: true });
+    }
+    state.liveError = err;
+    if (manual) toast(err.message, 'bad');
+  } finally {
+    state.loading = false;
+    setFreshness();
+    renderChrome();
+    view?.update?.();
+    schedule();
+  }
+}
+
+// ---------------------------------------------------------------- chrome
+function setFreshness() {
+  const btn = $('#freshness');
+  const text = $('#freshnessText');
+  if (state.loading && !state.live) {
+    btn.dataset.state = 'busy';
+    text.textContent = 'Loading';
+    return;
+  }
+  if (state.liveError && !state.live) {
+    btn.dataset.state = 'error';
+    text.textContent = 'Offline';
+    return;
+  }
+  const at = state.seenAt ? new Date(state.seenAt) : null;
+  const stale = at && Date.now() - at.getTime() > STALE_MS;
+  btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : 'ok';
+  text.textContent = at ? `Updated ${ago(at)}` : 'Live';
+  const clock = parseLocal(state.live?.time);
+  btn.title = at
+    ? `New readings arrived ${at.toLocaleTimeString()}.${clock ? ` Inverter clock: ${clock.toLocaleString()}.` : ''} Click to refresh.`
+    : 'Refresh now';
+}
+setInterval(setFreshness, 30_000);
+
+function renderChrome() {
+  const dev = state.live?.device || state.devices.find((d) => d.sn === state.sn);
+  if (dev) {
+    $('#deviceName').textContent = dev.alias || 'Inverter';
+    $('#deviceSub').textContent = state.api.mode === 'demo' ? 'Demo data' : dev.plant || `Serial ${dev.sn}`;
+  }
+  const notes = [];
+  const m = state.live?.metrics;
+  if (state.api.mode === 'demo') {
+    notes.push(`<div><span>You're exploring with simulated data.</span><button class="btn" type="button" data-signin>Sign in to your inverter</button></div>`);
+  }
+  if (state.liveError) {
+    notes.push(`<div class="bad">${ICON.alert}<span>Couldn't load new data: ${esc(state.liveError.message)}</span><button class="btn ghost" type="button" data-retry>Try again</button></div>`);
+  }
+  if (state.seenAt && Date.now() - state.seenAt > STALE_MS) {
+    notes.push(`<div class="warn">${ICON.alert}<span>No new readings for ${duration((Date.now() - state.seenAt) / 3600_000)}. The datalogger normally sends one every 5 minutes, so check its power and Wi-Fi.</span></div>`);
+  }
+  if (m && isNum(m.gridVoltage) && m.gridVoltage < 90) {
+    const rt = runtime(m);
+    const st = todayGrid()?.streak;
+    const out = st && !st.up ? ` for ${st.beforeYesterday ? 'more than ' : ''}${hoursText(st.hours)} (since ${clockText(st.since)})` : '';
+    notes.push(`<div class="bad">${ICON.alert}<span><strong>Grid power has been out${out}.</strong> The house is running on ${m.pvPower > TH ? 'solar and battery' : 'battery'}${rt?.left ? `, about ${rt.left} left at this load` : ''}.</span></div>`);
+  }
+  const banner = $('#banner');
+  banner.innerHTML = notes.join('');
+  banner.hidden = !notes.length;
+  banner.querySelector('[data-retry]')?.addEventListener('click', () => refresh(true));
+  banner.querySelector('[data-signin]')?.addEventListener('click', () => signOut());
+}
+
+function applyTheme() {
+  const t = state.prefs.theme;
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  store.set('wpc.theme', t);
+}
+
+// ---------------------------------------------------------------- router
+function route() {
+  view?.destroy?.();
+  view = null;
+  // Plain #names only (e.g. #history, #history-2026-12-09) so links survive anywhere.
+  const hash = location.hash.slice(1);
+  const params = new URLSearchParams();
+  const day = hash.match(/^history-(\d{4}-\d{2}-\d{2})$/);
+  if (day) params.set('date', day[1]);
+  const name = day ? 'history' : ['overview', 'history', 'controls', 'device'].includes(hash) ? hash : 'overview';
+  document.querySelectorAll('.tabs a').forEach((a) => {
+    if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  view = { overview: Overview, history: History, controls: Controls, device: Device }[name](params);
+  document.title = `${{ overview: 'Overview', history: 'History', controls: 'Controls', device: 'Device' }[name]} | Inverter Console`;
+  if (!route.first) main.focus({ preventScroll: true });
+  route.first = false;
+  window.scrollTo(0, 0);
+}
+route.first = true;
+
+// ---------------------------------------------------------------- shared helpers
+function runtime(m) {
+  const kwhCap = Number(state.prefs.batteryKwh);
+  if (!kwhCap || !isNum(m.batterySoc) || !isNum(m.batteryPower)) return null;
+  const usable = (soc) => (kwhCap * 1000 * Math.max(0, soc)) / 100;
+  if (m.batteryPower < -TH) return { left: duration(usable(m.batterySoc - 10) / -m.batteryPower) };
+  if (m.batteryPower > TH && m.batterySoc < 99) return { full: duration(usable(100 - m.batterySoc) / m.batteryPower) };
+  return null;
+}
+
+function describe(m) {
+  const pv = m.pvPower || 0, load = m.loadPower || 0, bp = m.batteryPower || 0, grid = m.gridPower || 0;
+  const gridDown = isNum(m.gridVoltage) && m.gridVoltage < 90;
+  let head;
+  if (gridDown) head = pv > TH ? (pv >= load ? 'Solar is carrying the house' : 'Solar and battery are carrying the house') : 'Running on battery';
+  else if (pv > TH && grid <= TH) head = bp > TH ? 'Solar is powering the house and charging the battery' : bp < -TH ? 'Solar and battery are sharing the load' : 'Solar is powering the house';
+  else if (pv > TH && grid > TH) head = 'Solar and grid are sharing the load';
+  else if (grid > TH) head = bp > TH ? 'On grid power, charging the battery' : 'Running on grid power';
+  else if (bp < -TH) head = 'Running on battery';
+  else head = 'Standing by';
+
+  const parts = [`The house is using ${powerText(load)}.`];
+  const soc = isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}%` : null;
+  const rt = runtime(m);
+  if (soc) {
+    if (bp > TH) parts.push(`Battery is at ${soc}, charging at ${powerText(bp)}${rt?.full ? ` (full in about ${rt.full})` : ''}.`);
+    else if (bp < -TH) parts.push(`Battery is at ${soc}${rt?.left ? `, about ${rt.left} left at this rate` : ''}.`);
+    else parts.push(`Battery is at ${soc}, resting.`);
+  }
+  return { head, sub: parts.join(' ') };
+}
+
+function prettyMode(s) {
+  if (!s) return '–';
+  const t = String(s).trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function wireState(w) {
+  const watts = Math.abs(w || 0);
+  if (watts <= TH) return { flow: null, dur: 0 };
+  const dur = 2.6 - 2.1 * Math.sqrt(Math.min(1, watts / 5000));
+  return { flow: w > 0 ? 'fwd' : 'rev', dur };
+}
+
+function valueHTML(w, { approx = false } = {}) {
+  const p = power(w);
+  return `${approx && isNum(w) && w > TH ? '≈ ' : ''}${p.v}<small>${p.u}</small>`;
+}
+
+function emptyHTML(title, body, action = '') {
+  return `<div class="empty"><strong>${esc(title)}</strong><span>${esc(body)}</span>${action}</div>`;
+}
+
+// ---------------------------------------------------------------- power chart pieces
+const POWER_SERIES = [
+  { key: 'pv', label: 'Solar', color: C.solar, area: true, areaFill: 'var(--solar-wash)' },
+  { key: 'load', label: 'Home', color: C.load },
+  { key: 'grid', label: 'Grid', color: C.grid, dash: true },
+  { key: 'bp', label: 'Battery', color: C.battery, note: '+ charging, − discharging' },
+];
+const isHidden = (key) => (state.prefs.hiddenSeries || []).includes(key);
+
+function legendHTML() {
+  return `<div class="legend toggles" role="group" aria-label="Lines shown on the chart">${POWER_SERIES.map(
+    (s) => `<button type="button" class="legend-item" data-series="${s.key}" aria-pressed="${!isHidden(s.key)}" title="${s.note ? `${s.label}: ${s.note}. ` : ''}Show or hide this line">
+      <i class="swatch${s.dash ? ' dashed' : ''}" style="--c:${s.color}"></i>${s.label}${s.note ? `<small>${s.note}</small>` : ''}</button>`,
+  ).join('')}</div>`;
+}
+function wireLegend(root) {
+  root.querySelectorAll('.legend-item').forEach((b) => {
+    b.onclick = () => {
+      const key = b.dataset.series;
+      const hidden = new Set(state.prefs.hiddenSeries || []);
+      if (hidden.has(key)) hidden.delete(key);
+      else {
+        if (POWER_SERIES.filter((s) => !hidden.has(s.key)).length <= 1) return toast('Keep at least one line on the chart.');
+        hidden.add(key);
+      }
+      state.prefs.hiddenSeries = [...hidden];
+      savePrefs();
+      document.querySelectorAll(`.legend-item[data-series="${key}"]`).forEach((x) => x.setAttribute('aria-pressed', String(!hidden.has(key))));
+      redrawCharts();
+    };
+  });
+}
+
+const RANGES = [
+  { id: 'day', label: 'Whole day', range: [0, 1] },
+  { id: 'last3', label: 'Last 3 h' },
+  { id: 'night', label: '00–06', range: [0, 0.25] },
+  { id: 'morning', label: '06–12', range: [0.25, 0.5] },
+  { id: 'afternoon', label: '12–18', range: [0.5, 0.75] },
+  { id: 'evening', label: '18–24', range: [0.75, 1] },
+];
+function zoomBarHTML(group) {
+  return `<div class="zoombar" data-group="${group}">
+    <div class="zoom-chips" role="group" aria-label="Time range">${RANGES.map((r) => `<button type="button" class="chip" data-range="${r.id}" aria-pressed="false">${r.label}</button>`).join('')}</div>
+    <span class="zoom-note" aria-live="polite"></span>
+  </div>`;
+}
+/** @param {() => number|null} lastF  latest data point as a fraction of the day */
+function wireZoomBar(root, group, lastF) {
+  const bar = root.querySelector(`.zoombar[data-group="${group}"]`);
+  const rangeOf = (id) => {
+    if (id === 'last3') {
+      const end = Math.min(1, Math.max(0.125, (lastF() ?? 1) + 5 / 1440));
+      return [end - 0.125, end];
+    }
+    return RANGES.find((r) => r.id === id).range;
+  };
+  const sync = () => {
+    const z = getZoom(group);
+    const whole = z.from <= 0 && z.to >= 1;
+    bar.querySelectorAll('.chip').forEach((c) => {
+      const [a, b] = rangeOf(c.dataset.range);
+      c.setAttribute('aria-pressed', String(Math.abs(a - z.from) < 1e-6 && Math.abs(b - z.to) < 1e-6));
+    });
+    bar.querySelector('.zoom-note').innerHTML = whole
+      ? 'Drag across a chart to zoom in'
+      : `Showing ${formatDayFraction(z.from)}–${formatDayFraction(z.to)} <button type="button" class="linkbtn" data-reset>Show whole day</button>`;
+    bar.querySelector('[data-reset]')?.addEventListener('click', () => setZoom(group, null));
+  };
+  bar.querySelectorAll('.chip').forEach((c) => {
+    c.onclick = () => {
+      const [from, to] = rangeOf(c.dataset.range);
+      setZoom(group, { from, to });
+    };
+  });
+  sync();
+  return onZoom(group, sync);
+}
+
+// ---------------------------------------------------------------- grid availability
+const fracOf = (date, t) => (t.getTime() - parseLocal(`${date}T00:00:00`).getTime()) / 86400000;
+function deviceNowF(date) {
+  const clock = parseLocal(state.live?.time);
+  const now = clock ? clock.getTime() + (Date.now() - (state.seenAt || Date.now())) : Date.now();
+  return Math.min(1, Math.max(0, fracOf(date, new Date(now))));
+}
+function prevDate(date) {
+  const d = parseLocal(`${date}T12:00:00`);
+  d.setDate(d.getDate() - 1);
+  return ymd(d);
+}
+function liveGridUp() {
+  const v = state.live?.metrics?.gridVoltage;
+  return isNum(v) ? v >= GRID_ON_VOLTS : null;
+}
+/** Today's grid picture: timeline, current streak, and whether yesterday is needed. */
+function todayGrid() {
+  if (!state.today) return null;
+  const date = state.today.date;
+  const nowF = deviceNowF(date);
+  const tl = gridTimeline(state.today.points, date, nowF);
+  if (!tl.available) return { tl, streak: null, nowF, date };
+  const yest = state.yesterday?.date === prevDate(date) ? gridTimeline(state.yesterday.points, state.yesterday.date, 1) : null;
+  const streak = gridStreak(tl, yest, liveGridUp(), nowF);
+  if (streak && streak.since <= 1e-6 && !yest && state.api && !state.yesterdayLoading) {
+    state.yesterdayLoading = true;
+    state.api
+      .day(state.sn, prevDate(date))
+      .then((d) => (state.yesterday = d))
+      .catch(() => (state.yesterday = { date: prevDate(date), points: [] }))
+      .finally(() => {
+        state.yesterdayLoading = false;
+        view?.update?.();
+        renderChrome();
+      });
+  }
+  return { tl, streak, nowF, date };
+}
+const clockText = (f) => (f < 0 ? `yesterday ${formatDayFraction(f + 1)}` : formatDayFraction(f));
+const hoursText = (h) => (h < 1 / 60 ? 'under a minute' : duration(h));
+
+function gridPanelHTML(g, { isToday, zoomGroup }) {
+  if (!g || !g.tl.available) {
+    return `<p class="muted">This datalogger doesn't record grid voltage in its history, so outages can't be tracked${isToday ? ' yet' : ' for this day'}.</p>`;
+  }
+  const { tl, streak, nowF } = g;
+  const stateHTML = streak
+    ? `<div class="grid-state ${streak.up ? 'on' : 'off'}">
+        <span class="grid-dot" aria-hidden="true"></span>
+        <div><strong>${streak.up ? 'Grid is on' : 'Grid is out'}</strong>
+        <span class="grid-for">${streak.beforeYesterday ? 'for more than ' : 'for '}${hoursText(streak.hours)}</span>
+        <span class="grid-since">${streak.beforeYesterday ? 'since before yesterday' : `since ${clockText(streak.since)}`}</span></div>
+      </div>`
+    : '';
+  const stat = (label, value, cls = '') => `<div class="grid-stat ${cls}"><span>${label}</span><strong>${value}</strong></div>`;
+  const seg = (s) => {
+    const label = s.up === null ? 'No data' : s.up ? 'Grid on' : 'Grid out';
+    return `<span class="tl-seg ${s.up === null ? 'unknown' : s.up ? 'on' : 'off'}" style="left:${(s.from * 100).toFixed(3)}%;width:${((s.to - s.from) * 100).toFixed(3)}%" title="${label} ${formatDayFraction(s.from)}–${formatDayFraction(s.to)} (${hoursText((s.to - s.from) * 24)})"></span>`;
+  };
+  const outageRows = tl.outages.length
+    ? tl.outages
+        .map((o) => {
+          const h = (o.to - o.from) * 24;
+          return `<li><span class="when num">${formatDayFraction(o.from)} – ${o.ongoing ? 'now' : formatDayFraction(o.to)}</span>
+            <span class="dur num">${hoursText(h)}${o.ongoing ? ' so far' : ''}</span>
+            <button type="button" class="linkbtn" data-zoom-outage="${o.from},${o.to}">Show on chart</button></li>`;
+        })
+        .join('')
+    : `<li class="none">No outages ${isToday ? 'so far today' : 'this day'}.</li>`;
+  return `
+    <div class="grid-top">
+      ${stateHTML}
+      <div class="grid-stats">
+        ${stat(isToday ? 'On today' : 'On', duration(tl.on) || '0 min')}
+        ${stat(isToday ? 'Out today' : 'Out', duration(tl.off) || '0 min', tl.off > 0 ? 'bad' : '')}
+        ${stat('Outages', String(tl.outages.length))}
+        ${tl.unknown >= 0.25 ? stat('No data', duration(tl.unknown)) : ''}
+      </div>
+    </div>
+    <div class="timeline" role="img" aria-label="Grid on ${duration(tl.on) || '0 min'}, out ${duration(tl.off) || '0 min'}, ${tl.outages.length} outages">
+      <div class="tl-track">${tl.segs.map(seg).join('')}${isToday && nowF < 1 ? `<span class="tl-now" style="left:${(nowF * 100).toFixed(3)}%"></span>` : ''}</div>
+      <div class="tl-axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    </div>
+    <div class="tl-legend" aria-hidden="true"><span><i class="tl-key on"></i>On</span><span><i class="tl-key off"></i>Out</span><span><i class="tl-key unknown"></i>No data</span></div>
+    <h3 class="outage-title">Outages</h3>
+    <ul class="outages">${outageRows}</ul>`;
+}
+function wireGridPanel(root, zoomGroup) {
+  root.querySelectorAll('[data-zoom-outage]').forEach((b) => {
+    b.onclick = () => {
+      const [a, c] = b.dataset.zoomOutage.split(',').map(Number);
+      const pad = Math.max(30 / 1440, (c - a) * 0.4);
+      setZoom(zoomGroup, { from: a - pad, to: c + pad });
+      document.getElementById(zoomGroup === 'today' ? 'pt-title' : 'hp-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  });
+}
+
+// ---------------------------------------------------------------- Overview
+function Overview() {
+  main.innerHTML = `
+  <div class="stack">
+    <section class="panel hero" aria-labelledby="headline">
+      <div class="hero-state">
+        <h1 class="hero-headline" id="headline"><span class="skeleton">Reading the inverter</span></h1>
+        <p class="hero-sub" id="subline">&nbsp;</p>
+        <div class="readouts">
+          <div class="readout"><span class="readout-label"><i class="swatch" style="--c:${C.battery}"></i>Battery</span><span class="readout-value" id="r-soc">–</span><span class="readout-note" id="r-time"></span></div>
+          <div class="readout"><span class="readout-label">Power source order</span><span class="readout-text" id="r-order">–</span></div>
+        </div>
+      </div>
+      <div class="flow" id="flow" aria-label="Where power is flowing right now" role="group">
+        ${node('solar', 'Solar')}
+        ${wire('solar', 'v')}
+        ${node('grid', 'Grid')}
+        ${wire('grid', 'h')}
+        <div class="node inverter" id="n-inverter"><span class="node-icon">${ICON.inverter}</span><span class="node-name">Inverter</span><span class="node-value" id="v-inverter">–</span></div>
+        ${wire('load', 'h')}
+        ${node('load', 'Home')}
+        ${wire('battery', 'v')}
+        ${node('battery', 'Battery', '<div class="battery-bar" aria-hidden="true"><span id="bbar" style="width:0%"></span></div>')}
+      </div>
+    </section>
+
+    <section class="panel today" aria-label="Today so far" id="today"></section>
+
+    <section class="panel" aria-labelledby="pt-title">
+      <div class="panel-head">
+        <h2 id="pt-title">Power today</h2>
+        ${legendHTML()}
+      </div>
+      ${zoomBarHTML('today')}
+      <div id="c-power"></div>
+      <div class="chart-sub"><h3>Battery level</h3><div id="c-soc"></div></div>
+    </section>
+
+    <section class="panel" aria-labelledby="g-title">
+      <div class="panel-head"><h2 id="g-title">Grid</h2><p>Times use the inverter's clock</p></div>
+      <div id="g-body"><div class="skeleton" style="height:120px"></div></div>
+    </section>
+
+    <section class="panel" aria-labelledby="rd-title">
+      <div class="panel-head"><h2 id="rd-title">Live readings</h2><a class="btn ghost" href="#device">All readings</a></div>
+      <div class="readings" id="readings"></div>
+    </section>
+  </div>`;
+
+  let charts = [];
+  let chartsKey = '';
+  wireLegend(main);
+  const lastF = () => {
+    const t = state.today?.points?.at(-1)?.t;
+    return t ? fracOf(state.today.date, parseLocal(t)) : null;
+  };
+  const unZoom = wireZoomBar(main, 'today', lastF);
+
+  function renderGrid() {
+    if (!state.today) return;
+    $('#g-body').innerHTML = gridPanelHTML(todayGrid(), { isToday: true, zoomGroup: 'today' });
+    wireGridPanel($('#g-body'), 'today');
+  }
+
+  function update() {
+    const live = state.live;
+    if (!live) {
+      if (state.liveError) $('#headline').textContent = "Can't reach the inverter right now";
+      return;
+    }
+    const m = live.metrics;
+    const d = describe(m);
+    $('#headline').textContent = d.head;
+    $('#subline').textContent = d.sub;
+    const rt = runtime(m);
+    $('#r-soc').innerHTML = isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}<small>%</small>` : '–';
+    $('#r-time').innerHTML = rt?.left
+      ? `Lasts about ${esc(rt.left)}`
+      : rt?.full
+        ? `Full in about ${esc(rt.full)}`
+        : state.prefs.batteryKwh
+          ? (m.batterySoc ?? 0) >= 99 ? 'Full' : 'Resting'
+          : '<a href="#device">Add battery size</a> to see time left';
+    const pri = (live.readings || []).find((r) => /output (source )?priority/i.test(r.title))?.val;
+    const def = pri && OUTPUT_CHOICES.find((c) => c.re.test(pri));
+    $('#r-order').innerHTML = `${esc(def ? def.title : pri || 'Unknown')} <a href="#controls">Change</a>`;
+
+    const gridDown = isNum(m.gridVoltage) && m.gridVoltage < 90;
+    setNode('solar', m.pvPower > TH, valueHTML(m.pvPower), isNum(m.pvVoltage) ? `${fixed(m.pvVoltage)} V` : '');
+    setNode('grid', m.gridPower > TH, valueHTML(m.gridPower, { approx: m.gridPowerEstimated }), gridDown ? 'No grid power' : isNum(m.gridVoltage) ? `${fixed(m.gridVoltage)} V, ${fixed(m.gridFrequency)} Hz` : '');
+    $('#n-grid').dataset.off = String(gridDown);
+    setNode('load', m.loadPower > TH, valueHTML(m.loadPower), isNum(m.loadPercent) ? `${Math.round(m.loadPercent)}% of capacity` : '');
+    const bp = m.batteryPower;
+    const soc = isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}%` : '';
+    setNode('battery', Math.abs(bp || 0) > TH, valueHTML(Math.abs(bp ?? NaN)),
+      [bp > TH ? 'Charging' : bp < -TH ? 'Discharging' : 'Resting', soc].filter(Boolean).join(', '));
+    const bar = $('#bbar');
+    bar.style.width = `${Math.max(0, Math.min(100, m.batterySoc || 0))}%`;
+    bar.parentElement.classList.toggle('low', (m.batterySoc ?? 100) < 20);
+    $('#v-inverter').textContent = prettyMode(m.mode);
+
+    setWire('solar', wireState(m.pvPower));
+    setWire('grid', wireState(m.gridPower));
+    setWire('load', wireState(m.loadPower));
+    setWire('battery', wireState(bp));
+
+    renderToday();
+    renderGrid();
+    renderReadings(m);
+  }
+
+  function renderToday() {
+    const pts = state.today?.points || [];
+    const box = $('#today');
+    const solar = integrate(pts, 'pv'), home = integrate(pts, 'load'), grid = integrate(pts, 'grid');
+    const peakOf = (k) => pts.reduce((best, p) => (isNum(p[k]) && (!best || p[k] > best[k]) ? p : best), null);
+    const peak = peakOf('pv'), peakLoad = peakOf('load'), peakGrid = peakOf('grid');
+    const share = home > 0 ? Math.max(0, Math.min(100, Math.round((1 - grid / home) * 100))) : null;
+    box.innerHTML = `
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>Solar made</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak && peak.pv > 0 ? `Peak ${powerText(peak.pv)} at ${peak.t.slice(11, 16)}` : 'No sun yet today'}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>Home used</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${peakLoad ? `Peak ${powerText(peakLoad.load)} at ${peakLoad.t.slice(11, 16)}` : 'Since midnight'}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>From grid</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? `Peak ${powerText(peakGrid.grid)} (estimated)` : 'Estimated from readings'}</span></div>
+      <div><span class="stat-label">Self-powered</span><span class="stat-value">${share ?? '–'}<small>%</small></span><span class="stat-note">Of today's use from sun and battery</span></div>`;
+
+    const key = `${state.today?.date}:${pts.length}:${pts.at(-1)?.t}`;
+    if (key === chartsKey) return;
+    chartsKey = key;
+    charts.forEach((c) => c.destroy());
+    charts = [];
+    if (!pts.length) {
+      $('#c-power').innerHTML = emptyHTML('No readings yet today', 'The datalogger uploads every few minutes. The chart fills in as data arrives.');
+      $('#c-soc').innerHTML = '';
+      return;
+    }
+    charts.push(lineChart($('#c-power'), {
+      date: state.today.date, points: pts, unit: 'W', height: 280, group: 'today', fmt: (v) => powerText(v, { signed: v < 0 }),
+      series: POWER_SERIES, isHidden,
+    }));
+    charts.push(lineChart($('#c-soc'), {
+      date: state.today.date, points: pts, unit: '%', height: 120, group: 'today', fmt: (v) => `${Math.round(v)}%`,
+      series: [{ key: 'soc', label: 'Battery', color: C.battery }],
+    }));
+  }
+
+  update();
+  return {
+    update,
+    destroy: () => {
+      charts.forEach((c) => c.destroy());
+      unZoom();
+    },
+  };
+}
+
+function node(kind, name, extra = '') {
+  return `<div class="node ${kind}" id="n-${kind}">
+    <span class="node-icon">${ICON[kind]}</span>
+    <span class="node-name">${name}</span>
+    <span class="node-value num" id="v-${kind}">–</span>
+    <span class="node-meta" id="m-${kind}"></span>${extra}
+  </div>`;
+}
+function wire(kind, dir) {
+  return `<div class="wire ${dir} w-${kind}" id="w-${kind}" aria-hidden="true"><span class="current"></span><span class="arrow">${dir === 'v' ? ICON.down : ICON.right}</span></div>`;
+}
+function setNode(kind, active, valueHtml, meta) {
+  $(`#n-${kind}`).dataset.active = String(Boolean(active));
+  $(`#v-${kind}`).innerHTML = valueHtml;
+  $(`#m-${kind}`).textContent = meta || '';
+}
+function setWire(kind, { flow, dur }) {
+  const w = $(`#w-${kind}`);
+  if (flow) {
+    w.dataset.flow = flow;
+    w.style.setProperty('--dur', `${dur.toFixed(2)}s`);
+  } else delete w.dataset.flow;
+}
+
+function renderReadings(m) {
+  const st = m.statuses || {};
+  const pill = (s) => {
+    if (!s) return '–';
+    const cls = /fault|lost|error|over|low|under/i.test(s) ? 'warn' : /normal|charging|on/i.test(s) ? 'good' : '';
+    return `<span class="pill ${cls}">${esc(s)}</span>`;
+  };
+  const kv = (k, v) => `<div class="kv"><dt>${k}</dt><dd class="num">${v}</dd></div>`;
+  const u = (v, unit, d = 1) => (isNum(v) ? `${fixed(v, d)} ${unit}` : '–');
+  $('#readings').innerHTML = `
+    <section><h3><i class="swatch" style="--c:${C.solar}"></i>Solar</h3><dl>
+      ${kv('Power', powerText(m.pvPower))}${kv('Voltage', u(m.pvVoltage, 'V'))}${kv('Current', u(m.pvCurrent, 'A'))}${st.pv ? kv('Status', pill(st.pv)) : ''}
+    </dl></section>
+    <section><h3><i class="swatch" style="--c:${C.battery}"></i>Battery</h3><dl>
+      ${kv('Power', isNum(m.batteryPower) ? `${powerText(m.batteryPower, { signed: true })}` : '–')}${kv('Charge', isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}%` : '–')}${kv('Voltage', u(m.batteryVoltage, 'V'))}
+      ${kv('Charging current', u(m.chargeCurrent, 'A', 0))}${kv('Discharge current', u(m.dischargeCurrent, 'A', 0))}${st.battery ? kv('Status', pill(st.battery)) : ''}
+    </dl></section>
+    <section><h3><i class="swatch" style="--c:${C.grid}"></i>Grid</h3><dl>
+      ${kv(m.gridPowerEstimated ? 'Power (estimated)' : 'Power', powerText(m.gridPower))}${kv('Voltage', u(m.gridVoltage, 'V'))}${kv('Frequency', u(m.gridFrequency, 'Hz'))}${st.mains ? kv('Status', pill(st.mains)) : ''}
+    </dl></section>
+    <section><h3><i class="swatch" style="--c:${C.load}"></i>Output to home</h3><dl>
+      ${kv('Power', powerText(m.loadPower))}${kv('Apparent power', isNum(m.loadApparent) ? `${Math.round(m.loadApparent).toLocaleString('en-US')} VA` : '–')}${kv('Voltage', u(m.outputVoltage, 'V'))}${kv('Frequency', u(m.outputFrequency, 'Hz'))}
+      ${kv('Load', isNum(m.loadPercent) ? `${Math.round(m.loadPercent)}%` : '–')}${isNum(m.temperature) ? kv('Inverter temperature', `${Math.round(m.temperature)} °C`) : ''}
+    </dl></section>`;
+}
+
+// ---------------------------------------------------------------- History
+function History(params) {
+  const today = deviceToday();
+  let date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : today;
+  if (date > today) date = today;
+  let charts = [];
+  let data = null;
+  let showTable = false;
+  let token = 0;
+
+  const shift = (n) => {
+    const d = parseLocal(`${date}T12:00:00`);
+    d.setDate(d.getDate() + n);
+    return ymd(d);
+  };
+  const pretty = (s) => parseLocal(`${s}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: s.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
+
+  main.innerHTML = `
+  <div class="stack">
+    <div class="daybar">
+      <div class="daynav">
+        <button class="btn icon" type="button" id="h-prev" aria-label="Previous day">${ICON.prev}</button>
+        <h1 id="h-date" aria-live="polite"></h1>
+        <button class="btn icon" type="button" id="h-next" aria-label="Next day">${ICON.next}</button>
+      </div>
+      <div class="daynav">
+        <label class="sr-only" for="h-pick">Pick a day</label>
+        <input class="input" type="date" id="h-pick" max="${today}">
+        <button class="btn" type="button" id="h-table" aria-pressed="false">Show table</button>
+        <button class="btn" type="button" id="h-csv">${ICON.download}Download CSV</button>
+      </div>
+    </div>
+    <section class="panel today" id="h-totals" aria-label="Day totals"></section>
+    <section class="panel" aria-labelledby="hp-title">
+      <div class="panel-head">
+        <h2 id="hp-title">Power</h2>
+        ${legendHTML()}
+      </div>
+      ${zoomBarHTML('hist')}
+      <div id="h-power"></div>
+      <div class="chart-sub"><h3>Battery level</h3><div id="h-soc"></div></div>
+      <div class="chart-sub"><h3>Battery voltage</h3><div id="h-bv"></div></div>
+    </section>
+    <section class="panel" aria-labelledby="hg-title">
+      <div class="panel-head"><h2 id="hg-title">Grid</h2><p>Times use the inverter's clock</p></div>
+      <div id="hg-body"></div>
+    </section>
+    <section class="panel" id="h-tablewrap" hidden><div class="panel-head"><h2>Readings</h2></div><div class="table-wrap" id="h-tbl"></div></section>
+  </div>`;
+
+  wireLegend(main);
+  const unZoom = wireZoomBar(main, 'hist', () => {
+    const t = data?.points?.at(-1)?.t;
+    return t ? fracOf(date, parseLocal(t)) : null;
+  });
+  $('#h-prev').onclick = () => go(shift(-1));
+  $('#h-next').onclick = () => go(shift(1));
+  $('#h-pick').onchange = (e) => e.target.value && go(e.target.value);
+  $('#h-table').onclick = (e) => {
+    showTable = !showTable;
+    e.currentTarget.setAttribute('aria-pressed', String(showTable));
+    e.currentTarget.textContent = showTable ? 'Hide table' : 'Show table';
+    draw();
+  };
+  $('#h-csv').onclick = () => {
+    if (!data?.points?.length) return toast('Nothing to download for this day.');
+    const head = 'time,solar_w,home_w,grid_w_estimated,battery_soc_pct,battery_v,battery_w,grid_v';
+    const rows = data.points.map((p) => [p.t.replace('T', ' '), p.pv, p.load, p.grid, p.soc, p.bv, p.bp, p.gv].map((v) => v ?? '').join(','));
+    const blob = new Blob([[head, ...rows].join('\n')], { type: 'text/csv' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `inverter-${date}.csv` });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  function go(d) {
+    if (d > today) return;
+    history.replaceState(null, '', `#history-${d}`);
+    date = d;
+    load();
+  }
+
+  async function load() {
+    const my = ++token;
+    $('#h-date').textContent = date === today ? 'Today' : pretty(date);
+    $('#h-pick').value = date;
+    $('#h-next').disabled = date >= today;
+    $('#h-power').innerHTML = '<div class="skeleton" style="height:300px"></div>';
+    $('#h-soc').innerHTML = '';
+    $('#h-bv').innerHTML = '';
+    try {
+      const d = await state.api.day(state.sn, date);
+      if (my !== token) return;
+      data = d;
+    } catch (err) {
+      if (my !== token) return;
+      data = null;
+      $('#h-power').innerHTML = emptyHTML("Couldn't load this day", err.message, '<button class="btn" type="button" id="h-retry">Try again</button>');
+      $('#h-retry').onclick = load;
+      return;
+    }
+    draw();
+  }
+
+  function draw() {
+    charts.forEach((c) => c.destroy());
+    charts = [];
+    const pts = data?.points || [];
+    const solar = integrate(pts, 'pv'), home = integrate(pts, 'load'), grid = integrate(pts, 'grid');
+    const share = home > 0 ? Math.max(0, Math.min(100, Math.round((1 - grid / home) * 100))) : null;
+    let peak = null;
+    for (const p of pts) if (isNum(p.pv) && (!peak || p.pv > peak.pv)) peak = p;
+    const socs = pts.map((p) => p.soc).filter(isNum);
+    $('#h-totals').innerHTML = `
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>Solar made</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak?.pv > 0 ? `Peak ${powerText(peak.pv)} at ${peak.t.slice(11, 16)}` : 'No solar recorded'}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>Home used</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${pts.length} readings</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>From grid</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">Estimated</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>Battery range</span><span class="stat-value">${socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}` : '–'}<small>%</small></span><span class="stat-note">Self-powered ${share ?? '–'}%</span></div>`;
+    if (!pts.length) {
+      $('#h-power').innerHTML = emptyHTML('No readings for this day', 'The datalogger may have been offline, or this day is before it was installed.');
+      $('#h-tablewrap').hidden = true;
+      $('#hg-body').innerHTML = '<p class="muted">No readings for this day.</p>';
+      return;
+    }
+    charts.push(lineChart($('#h-power'), {
+      date, points: pts, unit: 'W', height: 320, group: 'hist', fmt: (v) => powerText(v, { signed: v < 0 }),
+      series: POWER_SERIES, isHidden,
+    }));
+    const isToday = date === deviceToday();
+    const g = isToday && state.today?.date === date ? todayGrid() : { tl: gridTimeline(pts, date, isToday ? deviceNowF(date) : 1), streak: null, nowF: 1 };
+    $('#hg-body').innerHTML = gridPanelHTML(g, { isToday, zoomGroup: 'hist' });
+    wireGridPanel($('#hg-body'), 'hist');
+    charts.push(lineChart($('#h-soc'), {
+      date, points: pts, unit: '%', height: 120, group: 'hist', fmt: (v) => `${Math.round(v)}%`,
+      series: [{ key: 'soc', label: 'Battery', color: C.battery }],
+    }));
+    const bvPts = pts.filter((p) => isNum(p.bv));
+    if (bvPts.length) {
+      const vs = bvPts.map((p) => p.bv);
+      const lo = Math.floor(Math.min(...vs) - 0.5), hi = Math.ceil(Math.max(...vs) + 0.5);
+      charts.push(lineChart($('#h-bv'), {
+        date, points: bvPts, unit: 'V', height: 120, group: 'hist', yMin: lo, yMax: hi,
+        tickFmt: (v) => `${v.toFixed(v % 1 ? 1 : 0)} V`, fmt: (v) => `${v.toFixed(1)} V`,
+        series: [{ key: 'bv', label: 'Voltage', color: C.battery }],
+      }));
+    }
+    const tw = $('#h-tablewrap');
+    tw.hidden = !showTable;
+    if (showTable) {
+      $('#h-tbl').innerHTML = `<table><thead><tr><th>Time</th><th>Solar</th><th>Home</th><th>Grid (est.)</th><th>Battery</th><th>Battery V</th><th>Battery power</th></tr></thead><tbody>${pts
+        .map((p) => `<tr><td>${p.t.slice(11, 16)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td>${powerText(p.bp, { signed: true })}</td></tr>`)
+        .join('')}</tbody></table>`;
+    }
+  }
+
+  load();
+  return {
+    update() {
+      if (date === today && Date.now() - (state.today?.at || 0) < 5000 && state.today) {
+        data = state.today;
+        draw();
+      }
+    },
+    destroy: () => {
+      charts.forEach((c) => c.destroy());
+      unZoom();
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Controls
+const OUTPUT_CHOICES = [
+  { re: /sbu/i, title: 'Solar, battery, then grid', desc: 'Gets the most from solar and battery. Grid only steps in when the battery runs low.', path: ['solar', 'battery', 'grid'] },
+  { re: /sub/i, title: 'Solar, grid, then battery', desc: 'Solar first, grid fills the gap. The battery is saved for outages.', path: ['solar', 'grid', 'battery'] },
+  { re: /sol|pv/i, title: 'Solar first', desc: 'Solar powers the house and the grid fills any gap. The battery is kept for outages.', path: ['solar', 'grid', 'battery'] },
+  { re: /util|grid|main|line/i, title: 'Grid first', desc: 'The grid powers the house. Solar goes to charging the battery.', path: ['grid', 'solar', 'battery'] },
+];
+const CHARGER_CHOICES = [
+  { re: /only/i, title: 'Solar only', desc: 'The battery charges from solar only. The grid never charges it.', path: ['solar'] },
+  { re: /(solar|pv).*(and|&|same).*(util|main|grid)|(util|main|grid).*(and|&).*(solar|pv)/i, title: 'Solar and grid together', desc: 'Both charge the battery at once for the fastest charge.', path: ['solar', 'grid'] },
+  { re: /(solar|pv).*(first|priority)/i, title: 'Solar first', desc: 'Solar charges the battery. The grid helps only when solar is not enough.', path: ['solar', 'grid'] },
+  { re: /util|grid|main/i, title: 'Grid first', desc: 'The grid charges the battery, with solar helping.', path: ['grid', 'solar'] },
+];
+const GROUPS = [
+  { re: /^bat|charg|battery|equaliz|cut-?off|comeback|bulk|float/i, name: 'Battery and charging' },
+  { re: /^los|output|overload|bypass/i, name: 'Output' },
+  { re: /^grd|ac input|grid|utility|mains/i, name: 'Grid input' },
+  { re: /^pvs|pv |solar/i, name: 'Solar' },
+  { re: /.*/, name: 'System' },
+];
+const DANGER = /restore|default|clear|reset|factory/i;
+const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9.]/g, '');
+
+function findField(fields, re) {
+  return fields.find((f) => re.test(f.name) || re.test(f.id));
+}
+
+// Map a raw value (option key, option label, or reading text) to an option key.
+function toKey(field, raw) {
+  if (raw === null || raw === undefined || raw === '' || /not read/i.test(raw)) return null;
+  const r = String(raw).trim();
+  if (!field.options) return r;
+  const opts = field.options;
+  let o = opts.find((x) => x.key === r) || opts.find((x) => norm(x.label) === norm(r));
+  if (!o) {
+    const n = parseFloat(r);
+    if (Number.isFinite(n)) o = opts.find((x) => parseFloat(x.label) === n) || opts.find((x) => parseFloat(x.key) === n);
+  }
+  if (!o) o = opts.find((x) => norm(x.label).includes(norm(r)) || norm(r).includes(norm(x.label)));
+  return o ? o.key : null;
+}
+function labelOf(field, key) {
+  if (key === null || key === undefined) return 'Unknown';
+  return field.options?.find((o) => o.key === String(key))?.label ?? `${key}${field.unit ? ` ${field.unit}` : ''}`;
+}
+
+function seedValuesFromReadings(fields) {
+  const readings = state.live?.readings || [];
+  for (const f of fields) {
+    if (state.values[f.id] !== undefined) continue;
+    const r = readings.find((x) => norm(x.title) === norm(f.name));
+    if (r) {
+      const k = toKey(f, r.val);
+      if (k !== null) state.values[f.id] = k;
+    }
+  }
+}
+
+function Controls() {
+  const ro = false;
+  main.innerHTML = `
+  <div class="stack">
+    <section class="panel" aria-labelledby="out-title">
+      <div class="control-head"><h2 id="out-title">What powers the house</h2><span class="now" id="out-now"></span></div>
+      <div class="choice-group" role="radiogroup" aria-labelledby="out-title" id="out-choices"><div class="skeleton" style="height:120px"></div></div>
+    </section>
+    <section class="panel" aria-labelledby="chg-title">
+      <div class="control-head"><h2 id="chg-title">What charges the battery</h2><span class="now" id="chg-now"></span></div>
+      <div class="choice-group" role="radiogroup" aria-labelledby="chg-title" id="chg-choices"><div class="skeleton" style="height:120px"></div></div>
+      <div class="cols-2" id="chg-limits" style="margin-top:18px"></div>
+    </section>
+    <section class="panel" aria-labelledby="all-title">
+      <div class="panel-head"><h2 id="all-title">All settings</h2><p>Changes go to the inverter through the WatchPower cloud and can take up to a minute.</p></div>
+      <div class="settings-tools">
+        <label class="sr-only" for="s-search">Search settings</label>
+        <input class="input" id="s-search" type="search" placeholder="Search settings">
+        <button class="btn" type="button" id="s-read">${ICON.refresh}Read values from inverter</button>
+      </div>
+      <div id="s-list"><div class="skeleton" style="height:240px"></div></div>
+    </section>
+  </div>`;
+  let fields = [];
+  let reading = false;
+
+  (async () => {
+    try {
+      if (!state.settings) state.settings = await state.api.settings(state.sn);
+      fields = state.settings.fields;
+      seedValuesFromReadings(fields);
+      draw();
+      // Fetch the two headline values live, one at a time (the datalogger is single-channel).
+      for (const re of [/output source priority|output priority/i, /charger source priority|charge source priority|charger priority/i]) {
+        const f = findField(fields, re);
+        if (f) await readOne(f, true);
+      }
+    } catch (err) {
+      $('#s-list').innerHTML = emptyHTML("Couldn't load the inverter's settings", err.message, '<button class="btn" type="button" onclick="location.reload()">Reload</button>');
+      $('#out-choices').innerHTML = '';
+      $('#chg-choices').innerHTML = '';
+    }
+  })();
+
+  async function readOne(f, quiet) {
+    try {
+      const v = await state.api.settingValue(state.sn, f.id);
+      const k = toKey(f, v);
+      if (k !== null) state.values[f.id] = k;
+      draw();
+    } catch (err) {
+      if (!quiet) throw err;
+    }
+  }
+
+  $('#s-read').onclick = async (e) => {
+    if (reading) return;
+    reading = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const readable = fields.filter((f) => !DANGER.test(f.name));
+    let failed = 0;
+    for (let i = 0; i < readable.length; i++) {
+      btn.lastChild.textContent = `Reading ${i + 1} of ${readable.length}`;
+      try {
+        await readOne(readable[i], false);
+      } catch {
+        failed++;
+      }
+    }
+    btn.disabled = false;
+    btn.lastChild.textContent = 'Read values from inverter';
+    reading = false;
+    toast(failed ? `Read ${readable.length - failed} settings. ${failed} didn't answer; try again in a minute.` : `Read all ${readable.length} settings from the inverter.`, failed ? 'bad' : 'ok');
+  };
+  $('#s-search').oninput = () => drawList();
+
+  function choiceCards(field, defs, host, nowEl) {
+    if (!field) {
+      host.innerHTML = `<p class="muted">This inverter doesn't offer this setting through the cloud.</p>`;
+      return;
+    }
+    const cur = state.values[field.id];
+    nowEl.textContent = cur !== undefined ? `Now: ${labelOf(field, cur)}` : 'Current value not read yet';
+    host.innerHTML = field.options
+      .map((o) => {
+        const d = defs.find((x) => x.re.test(o.label)) || { title: o.label, desc: '', path: [] };
+        const checked = cur === o.key;
+        return `<button type="button" class="choice" role="radio" aria-checked="${checked}" data-key="${esc(o.key)}" ${state.pending.has(field.id) ? 'data-pending="true"' : ''} ${ro ? 'disabled' : ''}>
+          <span class="choice-title">${esc(d.title)}</span>
+          <span class="choice-desc">${esc(d.desc)}</span>
+          ${d.path.length ? `<span class="choice-path" aria-label="Order: ${d.path.join(', ')}">${d.path.map((p) => `<i style="--c:${C[p]}" title="${p}"></i>`).join('')}</span>` : ''}
+          <span class="faint" style="font-size:.8125rem">Inverter setting: ${esc(o.label)}</span>
+        </button>`;
+      })
+      .join('');
+    host.querySelectorAll('.choice').forEach((b) => {
+      b.onclick = () => {
+        if (b.getAttribute('aria-checked') === 'true') return;
+        const def = defs.find((x) => x.re.test(labelOf(field, b.dataset.key)));
+        change(field, b.dataset.key, def?.desc);
+      };
+    });
+    // Arrow-key navigation inside the radiogroup
+    host.onkeydown = (e) => {
+      const items = [...host.querySelectorAll('.choice')];
+      const i = items.indexOf(document.activeElement);
+      if (i < 0 || !['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault();
+      items[(i + (/Right|Down/.test(e.key) ? 1 : items.length - 1)) % items.length].focus();
+    };
+  }
+
+  function selectHTML(f) {
+    const cur = state.values[f.id];
+    if (!f.options) {
+      return `<input class="input" type="text" inputmode="decimal" value="${esc(cur ?? '')}" data-id="${esc(f.id)}" aria-label="${esc(f.name)}" ${ro ? 'disabled' : ''}><button class="btn" type="button" data-apply="${esc(f.id)}" ${ro ? 'disabled' : ''}>Apply</button>`;
+    }
+    const danger = DANGER.test(f.name);
+    return `<select class="select" data-id="${esc(f.id)}" aria-label="${esc(f.name)}" ${ro || state.pending.has(f.id) ? 'disabled' : ''}>
+      ${cur === undefined || danger ? `<option value="" selected>${danger ? 'Choose to run' : 'Not read yet'}</option>` : ''}
+      ${f.options.map((o) => `<option value="${esc(o.key)}" ${!danger && o.key === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+    </select>`;
+  }
+
+  function limitRow(f) {
+    return `<div class="field"><label for="lim-${esc(f.id)}">${esc(f.name)}</label>${selectHTML(f).replace('<select', `<select id="lim-${esc(f.id)}"`)}</div>`;
+  }
+
+  function wireInputs(root) {
+    root.querySelectorAll('select[data-id]').forEach((s) => {
+      s.onchange = () => {
+        const f = fields.find((x) => x.id === s.dataset.id);
+        if (s.value === '') return;
+        change(f, s.value).finally(() => draw());
+      };
+    });
+    root.querySelectorAll('[data-apply]').forEach((b) => {
+      b.onclick = () => {
+        const f = fields.find((x) => x.id === b.dataset.apply);
+        const v = root.querySelector(`input[data-id="${CSS.escape(f.id)}"]`).value.trim();
+        if (!v) return toast('Enter a value first.', 'bad');
+        change(f, v);
+      };
+    });
+  }
+
+  function drawList() {
+    const q = $('#s-search').value.trim().toLowerCase();
+    const list = fields.filter((f) => !q || f.name.toLowerCase().includes(q));
+    if (!list.length) {
+      $('#s-list').innerHTML = emptyHTML('No settings match', `Nothing is called "${q}". Try a shorter word, like "charge" or "voltage".`);
+      return;
+    }
+    const groups = new Map();
+    for (const f of list) {
+      const g = GROUPS.find((x) => x.re.test(f.id) || x.re.test(f.name)).name;
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(f);
+    }
+    $('#s-list').innerHTML = [...groups]
+      .map(([g, fs]) => `<div class="setting-group"><h3>${esc(g)}</h3>${fs
+        .map((f) => {
+          const cur = state.values[f.id];
+          const danger = DANGER.test(f.name);
+          return `<div class="setting ${danger ? 'danger' : ''}">
+            <div><div class="setting-name">${esc(f.name)}</div><div class="setting-now">${danger ? 'Runs once when applied' : state.pending.has(f.id) ? 'Sending to inverter…' : cur !== undefined ? `Now: ${esc(labelOf(f, cur))}` : 'Not read yet'}${f.hint ? `. ${esc(f.hint)}` : ''}</div></div>
+            <div class="setting-edit">${selectHTML(f)}</div>
+          </div>`;
+        })
+        .join('')}</div>`)
+      .join('');
+    wireInputs($('#s-list'));
+  }
+
+  function draw() {
+    if (!fields.length) return;
+    choiceCards(findField(fields, /output source priority|output priority/i), OUTPUT_CHOICES, $('#out-choices'), $('#out-now'));
+    choiceCards(findField(fields, /charger source priority|charge source priority|charger priority/i), CHARGER_CHOICES, $('#chg-choices'), $('#chg-now'));
+    const lims = [/max(imum)? total charg/i, /max(imum)? (utility|ac|grid|mains) charg/i].map((re) => findField(fields, re)).filter(Boolean);
+    $('#chg-limits').innerHTML = lims.map(limitRow).join('');
+    wireInputs($('#chg-limits'));
+    drawList();
+  }
+
+  async function change(field, key, note) {
+    const from = state.values[field.id];
+    const danger = DANGER.test(field.name);
+    const ok = await confirmDialog({
+      title: danger ? `${field.name}?` : `Change ${field.name.toLowerCase()}?`,
+      body: `
+        ${danger ? '' : `<div class="change"><div><small>Now</small><strong>${esc(labelOf(field, from))}</strong></div><span aria-hidden="true">${ICON.right}</span><div><small>New</small><strong>${esc(labelOf(field, key))}</strong></div></div>`}
+        ${note ? `<p>${esc(note)}</p>` : ''}
+        ${danger ? '<p><strong>This cannot be undone.</strong> The inverter acts on it straight away.</p>' : '<p>The inverter usually picks up the change within a minute.</p>'}`,
+      okText: danger ? 'Run it' : 'Apply to inverter',
+      danger,
+    });
+    if (!ok) {
+      draw();
+      return;
+    }
+    state.pending.add(field.id);
+    draw();
+    try {
+      const res = await state.api.setSetting(state.sn, field.id, key);
+      if (!danger) state.values[field.id] = String(key);
+      const rb = res.readBack !== null && res.readBack !== undefined ? toKey(field, res.readBack) : null;
+      if (!danger && rb !== null && rb !== String(key)) {
+        toast(`Sent. The inverter still reports ${labelOf(field, rb)}; it may need a minute to switch.`, 'ok');
+      } else {
+        toast(danger ? `${field.name}: done.` : `${field.name} set to ${labelOf(field, key)}.`, 'ok');
+      }
+    } catch (err) {
+      toast(`${field.name} wasn't changed. ${err.message}`, 'bad');
+    } finally {
+      state.pending.delete(field.id);
+      draw();
+    }
+  }
+
+  return {
+    update() {
+      if (fields.length) {
+        seedValuesFromReadings(fields);
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Device
+function Device() {
+  const p = state.prefs;
+  main.innerHTML = `
+  <div class="stack">
+    <div class="cols-2">
+      <section class="panel" aria-labelledby="dev-title">
+        <div class="panel-head"><h2 id="dev-title">Inverter</h2></div>
+        ${state.devices.length > 1 ? `<div class="field" style="margin-bottom:12px"><label for="d-pick">Showing</label><select class="select" id="d-pick">${state.devices.map((d) => `<option value="${esc(d.sn)}" ${d.sn === state.sn ? 'selected' : ''}>${esc(d.alias)} (${esc(d.sn)})</option>`).join('')}</select></div>` : ''}
+        <dl id="d-info"></dl>
+      </section>
+      <section class="panel" aria-labelledby="pref-title">
+        <div class="panel-head"><h2 id="pref-title">Preferences</h2></div>
+        <div class="stack" style="gap:18px">
+          <div class="field">
+            <label for="p-kwh">Battery size</label>
+            <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="10.2"><span class="muted">kWh</span></div>
+            <span class="hint">Used to estimate how long the battery will last. A 48 V, 200 Ah bank is about 10.2 kWh.</span>
+          </div>
+          <div class="field">
+            <label for="p-refresh">Check for new data every</label>
+            <select class="select" id="p-refresh" style="width:180px">
+              ${[[30, '30 seconds'], [60, 'minute'], [120, '2 minutes'], [300, '5 minutes']].map(([v, l]) => `<option value="${v}" ${p.refreshSec === v ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+            <span class="hint">The datalogger uploads about every 5 minutes, so faster checks only catch new uploads sooner.</span>
+          </div>
+          <div class="field">
+            <span id="p-units-l" style="font-weight:500">Show power as</span>
+            <div class="choice-group" role="radiogroup" aria-labelledby="p-units-l" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+              ${[['W', 'Watts', '3,780 W'], ['kW', 'Kilowatts', '3.78 kW']].map(([v, t, ex]) => `<button type="button" class="choice" role="radio" aria-checked="${p.powerUnits === v}" data-units-opt="${v}"><span class="choice-title">${t}</span><span class="choice-desc">${ex}</span></button>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <span id="p-theme-l" style="font-weight:500">Appearance</span>
+            <div class="choice-group" role="radiogroup" aria-labelledby="p-theme-l" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+              ${['system', 'light', 'dark'].map((t) => `<button type="button" class="choice" role="radio" aria-checked="${p.theme === t}" data-theme-opt="${t}"><span class="choice-title">${t === 'system' ? 'Match device' : t[0].toUpperCase() + t.slice(1)}</span></button>`).join('')}
+            </div>
+          </div>
+          <div class="field account">
+            <span style="font-weight:500">Account</span>
+            ${state.api.mode === 'demo'
+              ? '<span class="hint">You are exploring with simulated data.</span><div><button class="btn primary" type="button" id="p-logout">Sign in to your inverter</button></div>'
+              : `<span class="hint">Signed in as <strong>${esc(state.api.username)}</strong>. ${savedAccount()?.remembered ? 'Your login is saved on this device.' : 'Your login is kept only until you close this tab.'}</span><div><button class="btn" type="button" id="p-logout">Sign out</button></div>`}
+          </div>
+        </div>
+      </section>
+    </div>
+    <section class="panel" aria-labelledby="all-r-title">
+      <div class="panel-head"><h2 id="all-r-title">Everything the inverter reports</h2>
+        <input class="input" type="search" id="r-search" placeholder="Filter readings" aria-label="Filter readings"></div>
+      <div class="table-wrap" id="r-table"></div>
+    </section>
+  </div>`;
+
+  $('#p-kwh').onchange = (e) => {
+    const v = parseFloat(e.target.value);
+    p.batteryKwh = Number.isFinite(v) && v > 0 ? v : null;
+    savePrefs();
+    toast(p.batteryKwh ? `Battery size saved: ${p.batteryKwh} kWh.` : 'Battery size cleared.');
+  };
+  $('#p-refresh').onchange = (e) => {
+    p.refreshSec = Number(e.target.value);
+    savePrefs();
+    schedule();
+  };
+  main.querySelectorAll('[data-theme-opt]').forEach((b) => {
+    b.onclick = () => {
+      p.theme = b.dataset.themeOpt;
+      savePrefs();
+      applyTheme();
+      main.querySelectorAll('[data-theme-opt]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    };
+  });
+  $('#p-logout')?.addEventListener('click', () => signOut());
+  main.querySelectorAll('[data-units-opt]').forEach((b) => {
+    b.onclick = () => {
+      p.powerUnits = b.dataset.unitsOpt;
+      setPowerUnits(p.powerUnits);
+      savePrefs();
+      main.querySelectorAll('[data-units-opt]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      update();
+    };
+  });
+  $('#d-pick')?.addEventListener('change', (e) => {
+    state.sn = e.target.value;
+    store.set('wpc.sn', state.sn);
+    state.live = null;
+    state.today = null;
+    state.yesterday = null;
+    state.settings = null;
+    state.values = {};
+    refresh(true);
+  });
+  $('#r-search').oninput = () => update();
+
+  function update() {
+    const dev = state.live?.device || state.devices.find((d) => d.sn === state.sn) || {};
+    const r = state.live?.readings || [];
+    const pick = (re) => r.find((x) => re.test(x.title))?.val;
+    const rows = [
+      ['Name', dev.alias],
+      ['Serial number', dev.sn],
+      ['Datalogger PN', dev.pn],
+      ['Model', pick(/machine type|model/i)],
+      ['Rated power', pick(/(nominal|nonimal|rated) output active power/i) ? `${pick(/(nominal|nonimal|rated) output active power/i)} W` : null],
+      ['Battery system', pick(/rated battery voltage/i) ? `${pick(/rated battery voltage/i)} V` : null],
+      ['Firmware', [pick(/main cpu/i), pick(/secondary cpu/i)].filter(Boolean).join(' / ') || null],
+      ['Device code', dev.devcode],
+      ['Inverter clock', parseLocal(state.live?.time)?.toLocaleString() ?? null],
+      ['Last new reading', state.seenAt ? `${new Date(state.seenAt).toLocaleTimeString()} on this device` : null],
+      ['Data source', state.api.mode === 'demo' ? 'Simulated in this browser' : 'WatchPower cloud'],
+    ].filter(([, v]) => v !== undefined && v !== null && v !== '');
+    $('#d-info').innerHTML = rows.map(([k, v]) => `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+
+    const q = $('#r-search').value.trim().toLowerCase();
+    const list = r.filter((x) => !q || x.title.toLowerCase().includes(q));
+    $('#r-table').innerHTML = list.length
+      ? `<table><thead><tr><th>Reading</th><th>Value</th></tr></thead><tbody>${list.map((x) => `<tr><td>${esc(x.title)}</td><td class="num">${esc(x.val)}${x.unit ? ` ${esc(x.unit)}` : ''}</td></tr>`).join('')}</tbody></table>`
+      : emptyHTML(r.length ? 'No readings match' : 'No readings yet', r.length ? 'Try a different word.' : 'They appear once the inverter reports.');
+  }
+  update();
+  return { update };
+}
+
+// ---------------------------------------------------------------- login
+function renderLogin({ message = '', username = '' } = {}) {
+  document.querySelector('.tabs').hidden = true;
+  $('#freshness').hidden = true;
+  $('#deviceName').textContent = 'Inverter Console';
+  $('#deviceSub').textContent = 'For WatchPower inverters';
+  document.title = 'Sign in | Inverter Console';
+  const prev = savedAccount();
+  const api = prev?.api && prev.api !== DEFAULT_API ? prev.api : '';
+  main.innerHTML = `
+    <section class="login" aria-labelledby="login-title">
+      <form id="login-form" class="panel login-card" novalidate>
+        <div class="login-head">
+          <h1 id="login-title">Sign in with your WatchPower account</h1>
+          <p class="muted">Use the same username and password as the WatchPower app.</p>
+        </div>
+        <div class="field">
+          <label for="l-user">Username</label>
+          <input class="input" id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(username || prev?.username || '')}">
+        </div>
+        <div class="field">
+          <label for="l-pw">Password</label>
+          <div class="pw-wrap">
+            <input class="input" id="l-pw" name="password" type="password" autocomplete="current-password" required>
+            <button class="btn ghost pw-toggle" type="button" id="l-show" aria-controls="l-pw" aria-pressed="false">Show</button>
+          </div>
+        </div>
+        <label class="check" ${canRemember ? '' : 'hidden'}>
+          <input type="checkbox" id="l-remember" ${prev?.remembered !== false ? 'checked' : ''}>
+          <span><strong>Remember me on this device</strong><span class="hint">Keeps you signed in. Your password is stored only as a scrambled hash. Leave this off on a shared computer.</span></span>
+        </label>
+        <details class="advanced" ${api ? 'open' : ''}>
+          <summary>Connection settings</summary>
+          <div class="field">
+            <label for="l-api">Cloud address</label>
+            <input class="input" id="l-api" type="url" inputmode="url" spellcheck="false" placeholder="${esc(DEFAULT_API)}" value="${esc(api)}">
+            <span class="hint">Leave empty unless your account lives on a different WatchPower server.</span>
+          </div>
+        </details>
+        <p class="error" id="l-err" role="alert">${esc(message)}</p>
+        <button class="btn primary wide" type="submit" id="l-go">Sign in</button>
+        <div class="or" aria-hidden="true"><span>or</span></div>
+        <button class="btn wide" type="button" id="l-demo">Explore with demo data</button>
+      </form>
+      <p class="login-foot">Your login goes straight from this browser to the WatchPower cloud. This page has no server of its own.</p>
+    </section>`;
+  const user = $('#l-user'), pw = $('#l-pw'), err = $('#l-err'), go = $('#l-go');
+  (user.value ? pw : user).focus();
+  $('#l-show').onclick = (e) => {
+    const show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    e.currentTarget.textContent = show ? 'Hide' : 'Show';
+    e.currentTarget.setAttribute('aria-pressed', String(show));
+  };
+  $('#l-demo').onclick = () => {
+    setDemo(true);
+    state.api = demo();
+    start();
+  };
+  $('#login-form').onsubmit = async (e) => {
+    e.preventDefault();
+    err.textContent = '';
+    if (!user.value.trim()) return (err.textContent = 'Enter your WatchPower username.'), user.focus();
+    if (!pw.value) return (err.textContent = 'Enter your password.'), pw.focus();
+    go.disabled = true;
+    go.textContent = 'Signing in…';
+    try {
+      state.api = await signIn({ username: user.value, password: pw.value, remember: $('#l-remember').checked, api: $('#l-api').value });
+      pw.value = '';
+      await start();
+    } catch (ex) {
+      err.textContent = ex.message;
+      go.disabled = false;
+      go.textContent = 'Sign in';
+      (ex.kind === 'auth' && /password/i.test(ex.message) ? pw : user).focus();
+    }
+  };
+}
+
+function showFatal(err) {
+  main.innerHTML = `<section class="panel">${emptyHTML("Couldn't connect to your inverter", err.message, '<div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" type="button" id="f-retry">Try again</button><button class="btn" type="button" id="f-out">Sign out</button></div>')}</section>`;
+  $('#f-retry').onclick = () => start();
+  $('#f-out').onclick = () => signOut();
+  $('#freshness').dataset.state = 'error';
+  $('#freshnessText').textContent = 'Offline';
+}
+
+// ---------------------------------------------------------------- dialog & toasts
+function confirmDialog({ title, body, okText = 'Apply', danger = false }) {
+  const dlg = $('#confirm');
+  $('#confirmTitle').textContent = title;
+  $('#confirmBody').innerHTML = body;
+  const ok = $('#confirmOk');
+  ok.textContent = okText;
+  ok.className = `btn ${danger ? 'danger' : 'primary'}`;
+  dlg.returnValue = '';
+  dlg.showModal();
+  (danger ? dlg.querySelector('[value="cancel"]') : ok).focus();
+  return new Promise((resolve) => {
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true });
+  });
+}
+
+function toast(msg, kind = 'ok') {
+  const t = document.createElement('div');
+  t.className = `toast ${kind === 'bad' ? 'bad' : ''}`;
+  t.innerHTML = `${kind === 'bad' ? ICON.alert : ICON.check}<span>${esc(msg)}</span>`;
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), kind === 'bad' ? 7000 : 4000);
+}
