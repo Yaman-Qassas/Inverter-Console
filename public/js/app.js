@@ -64,9 +64,10 @@ function noteReading(live) {
 }
 
 // "Today" as the inverter's clock sees it, so its day history lines up.
+// The day history's timestamps follow the inverter's local time, which normally matches this
+// device. (The live reading's own timestamp can be hours off, so it isn't used for this.)
 function deviceToday() {
-  const t = state.live?.time;
-  return /^\d{4}-\d{2}-\d{2}/.test(t || '') ? t.slice(0, 10) : ymd(new Date());
+  return ymd(new Date());
 }
 let pollTimer = null;
 
@@ -142,7 +143,7 @@ function signOut({ message = '', keepUsername = false } = {}) {
   setDemo(false);
   view?.destroy?.();
   view = null;
-  Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, today: null, yesterday: null, settings: null, values: {} });
+  Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, today: null, yesterday: null, settings: null, values: {}, priorityTried: null });
   $('#banner').hidden = true;
   renderLogin({ message, username });
 }
@@ -298,6 +299,25 @@ function describe(m) {
   return { head, sub: parts.join(' ') };
 }
 
+// Asks the inverter for its output priority once, for dataloggers that don't report it.
+async function loadOutputPriority() {
+  if (state.priorityTried || !state.api) return;
+  state.priorityTried = 'loading';
+  try {
+    if (!state.settings) state.settings = await state.api.settings(state.sn);
+    const f = findField(state.settings.fields, /output source priority|output priority/i);
+    if (f) {
+      const k = toKey(f, await state.api.settingValue(state.sn, f.id));
+      if (k !== null) state.values[f.id] = k;
+    }
+  } catch {
+    /* shown as "See Controls" */
+  } finally {
+    state.priorityTried = 'done';
+    view?.update?.();
+  }
+}
+
 function prettyMode(s) {
   if (!s) return '–';
   const t = String(s).trim().toLowerCase();
@@ -401,10 +421,23 @@ function wireZoomBar(root, group, lastF) {
 
 // ---------------------------------------------------------------- grid availability
 const fracOf = (date, t) => (t.getTime() - parseLocal(`${date}T00:00:00`).getTime()) / 86400000;
-function deviceNowF(date) {
-  const clock = parseLocal(state.live?.time);
-  const now = clock ? clock.getTime() + (Date.now() - (state.seenAt || Date.now())) : Date.now();
-  return Math.min(1, Math.max(0, fracOf(date, new Date(now))));
+/**
+ * "Now" as a fraction of `date`, on the same clock as that day's history.
+ * Uses this device's clock when it agrees with the latest reading. If the datalogger's
+ * clock is off (its latest reading looks far in the past or future while readings are
+ * still arriving), counts forward from that latest reading instead.
+ */
+function deviceNowF(date, points = state.today?.date === date ? state.today.points : null) {
+  const clamp = (f) => Math.min(1, Math.max(0, f));
+  const browserF = fracOf(date, new Date());
+  const lastT = points?.at(-1)?.t;
+  if (!lastT) return clamp(browserF);
+  const lastF = fracOf(date, parseLocal(lastT));
+  const lagMin = (browserF - lastF) * 1440;
+  const fresh = state.seenAt && Date.now() - state.seenAt <= STALE_MS;
+  if ((lagMin >= -10 && lagMin <= 45) || !fresh) return clamp(Math.max(browserF, lastF));
+  const sinceFetch = Math.min(10, (Date.now() - (state.today?.at || Date.now())) / 60000);
+  return clamp(lastF + sinceFetch / 1440);
 }
 function prevDate(date) {
   const d = parseLocal(`${date}T12:00:00`);
@@ -581,9 +614,18 @@ function Overview() {
         : state.prefs.batteryKwh
           ? (m.batterySoc ?? 0) >= 99 ? 'Full' : 'Resting'
           : '<a href="#device">Add battery size</a> to see time left';
-    const pri = (live.readings || []).find((r) => /output (source )?priority/i.test(r.title))?.val;
+    // Prefer what we read from (or just set on) the inverter, then the reading, then ask once.
+    const prField = state.settings ? findField(state.settings.fields, /output source priority|output priority/i) : null;
+    const pri = prField && state.values[prField.id] !== undefined
+      ? labelOf(prField, state.values[prField.id])
+      : (live.readings || []).find((r) => /output (source )?priority/i.test(r.title))?.val;
+    if (!pri) loadOutputPriority();
     const def = pri && OUTPUT_CHOICES.find((c) => c.re.test(pri));
-    $('#r-order').innerHTML = `${esc(def ? def.title : pri || 'Unknown')} <a href="#controls">Change</a>`;
+    $('#r-order').innerHTML = pri
+      ? `${esc(def ? def.title : pri)} <a href="#controls">Change</a>`
+      : state.priorityTried === 'done'
+        ? '<a href="#controls">See Controls</a>'
+        : '<span class="muted">Checking…</span>';
 
     const gridDown = isNum(m.gridVoltage) && m.gridVoltage < 90;
     setNode('solar', m.pvPower > TH, valueHTML(m.pvPower), isNum(m.pvVoltage) ? `${fixed(m.pvVoltage)} V` : '');
@@ -597,7 +639,8 @@ function Overview() {
     const bar = $('#bbar');
     bar.style.width = `${Math.max(0, Math.min(100, m.batterySoc || 0))}%`;
     bar.parentElement.classList.toggle('low', (m.batterySoc ?? 100) < 20);
-    $('#v-inverter').textContent = prettyMode(m.mode);
+    $('#v-inverter').textContent = m.mode ? prettyMode(m.mode) : '';
+    $('#v-inverter').hidden = !m.mode;
 
     setWire('solar', wireState(m.pvPower));
     setWire('grid', wireState(m.gridPower));
@@ -830,7 +873,7 @@ function History(params) {
       series: POWER_SERIES, isHidden,
     }));
     const isToday = date === deviceToday();
-    const g = isToday && state.today?.date === date ? todayGrid() : { tl: gridTimeline(pts, date, isToday ? deviceNowF(date) : 1), streak: null, nowF: 1 };
+    const g = isToday && state.today?.date === date ? todayGrid() : { tl: gridTimeline(pts, date, isToday ? deviceNowF(date, pts) : 1), streak: null, nowF: 1 };
     $('#hg-body').innerHTML = gridPanelHTML(g, { isToday, zoomGroup: 'hist' });
     wireGridPanel($('#hg-body'), 'hist');
     charts.push(lineChart($('#h-soc'), {
@@ -1248,6 +1291,7 @@ function Device() {
     state.today = null;
     state.yesterday = null;
     state.settings = null;
+    state.priorityTried = null;
     state.values = {};
     refresh(true);
   });
