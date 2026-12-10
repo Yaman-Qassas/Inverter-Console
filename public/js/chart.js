@@ -89,7 +89,10 @@ export function lineChart(host, opts) {
   function draw() {
     const W = host.clientWidth || 600;
     const H = opts.height || 240;
-    const m = { l: 62, r: 70, t: 10, b: 26 };
+    // On narrow screens the chart uses the full width: scale labels sit inside the plot and
+    // the line names at the right edge are dropped (the legend above names the lines).
+    const compact = W < 560;
+    const m = compact ? { l: 2, r: 2, t: 18, b: 24 } : { l: 62, r: 70, t: 10, b: 26 };
     const iw = Math.max(40, W - m.l - m.r), ih = H - m.t - m.b;
     const z = getZoom(opts.group);
     const span = z.to - z.from;
@@ -120,10 +123,12 @@ export function lineChart(host, opts) {
     // Grid + y ticks
     const yTicks = yMin < 0 ? [yMin, 0, yMax / 2, yMax] : [yMin, (yMin + yMax) / 2, yMax];
     const base = yMin < 0 ? 0 : yMin;
+    const inside = [];
     for (const t of yTicks) {
       el('line', { class: t === base ? 'baseline' : 'gridline', x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t) }, svg);
-      const tx = el('text', { class: 'tick', x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, svg);
-      tx.textContent = opts.tickFmt ? opts.tickFmt(t) : tickFmt(t, opts.unit);
+      const label = opts.tickFmt ? opts.tickFmt(t) : tickFmt(t, opts.unit);
+      if (compact) inside.push({ y: y(t) - 5, label }); // drawn after the lines, so they stay readable
+      else el('text', { class: 'tick', x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, svg).textContent = label;
     }
     // x ticks: pick a step that leaves ~80px per label
     const hours = span * 24;
@@ -162,6 +167,10 @@ export function lineChart(host, opts) {
       let last = null;
       for (const seg of segs) for (const pt of seg) if (pt[2] >= z.from && pt[2] <= z.to) last = pt;
       if (last) ends.push({ s, x: last[0], y: last[1] });
+    }
+    if (compact) {
+      ends.length = 0;
+      for (const tk of inside) el('text', { class: 'tick tick-in', x: m.l + 4, y: tk.y, 'text-anchor': 'start' }, svg).textContent = tk.label;
     }
     ends.sort((a, b) => a.y - b.y);
     for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;

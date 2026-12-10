@@ -296,6 +296,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .chart .gridline { stroke: var(--rule); stroke-width: 1; }
 .chart .baseline { stroke: var(--rule-strong); stroke-width: 1; }
 .chart .tick { fill: var(--ink-3); font-size: 12px; font-family: var(--font); }
+.chart .tick-in { font-size: 11px; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
 .chart .series-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .end-label { font-size: 12px; font-weight: 600; fill: var(--ink-2); }
 .chart .xhair { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
@@ -548,6 +549,8 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   .today > div:nth-child(3) { border-inline-start: 0; }
   .today > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
   .setting { grid-template-columns: 1fr; }
+  /* Let charts run into the panel's side padding. */
+  .panel > .chart, .chart-sub > .chart { margin-inline: -12px; }
   .setting-edit .select, .setting-edit .input { flex: 1; max-width: none; min-width: 0; }
   .flow { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1.05fr) 14px minmax(0, 1fr); }
   .node { padding: 10px 4px; }
