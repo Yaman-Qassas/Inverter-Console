@@ -1,4 +1,4 @@
-import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API } from './api.js';
+import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } from './api.js';
 import { lineChart, getZoom, setZoom, onZoom, redrawCharts, formatDayFraction } from './chart.js';
 import { gridTimeline, gridStreak, GRID_ON_VOLTS } from './grid.js';
 import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits } from './format.js';
@@ -218,7 +218,8 @@ function renderChrome() {
     notes.push(`<div><span>You're exploring with simulated data.</span><button class="btn" type="button" data-signin>Sign in to your inverter</button></div>`);
   }
   if (state.liveError) {
-    notes.push(`<div class="bad">${ICON.alert}<span>Couldn't load new data: ${esc(state.liveError.message)}</span><button class="btn ghost" type="button" data-retry>Try again</button></div>`);
+    const tip = state.liveError.kind === 'network' ? ' If you use a VPN, try turning it off.' : '';
+    notes.push(`<div class="bad">${ICON.alert}<span>Couldn't load new data: ${esc(state.liveError.message)}${tip}</span><button class="btn ghost" type="button" data-retry>Try again</button></div>`);
   }
   if (state.seenAt && Date.now() - state.seenAt > STALE_MS) {
     notes.push(`<div class="warn">${ICON.alert}<span>No new readings for ${duration((Date.now() - state.seenAt) / 3600_000)}. The datalogger normally sends one every 5 minutes, so check its power and Wi-Fi.</span></div>`);
@@ -1321,6 +1322,7 @@ function renderLogin({ message = '', username = '' } = {}) {
           </div>
         </details>
         <p class="error" id="l-err" role="alert">${esc(message)}</p>
+        <div class="netfail" id="l-help" hidden></div>
         <button class="btn primary wide" type="submit" id="l-go">Sign in</button>
         <div class="or" aria-hidden="true"><span>or</span></div>
         <button class="btn wide" type="button" id="l-demo">Explore with demo data</button>
@@ -1347,17 +1349,35 @@ function renderLogin({ message = '', username = '' } = {}) {
     if (!pw.value) return (err.textContent = 'Enter your password.'), pw.focus();
     go.disabled = true;
     go.textContent = 'Signing in…';
+    $('#l-help').hidden = true;
+    const slow = setTimeout(() => (go.textContent = 'Still connecting to the WatchPower cloud…'), 6000);
     try {
       state.api = await signIn({ username: user.value, password: pw.value, remember: $('#l-remember').checked, api: $('#l-api').value });
       pw.value = '';
       await start();
     } catch (ex) {
       err.textContent = ex.message;
+      if (ex.kind === 'network') {
+        const help = $('#l-help');
+        help.innerHTML = netHelpHTML($('#l-api').value.trim() || DEFAULT_API);
+        help.hidden = false;
+      }
       go.disabled = false;
       go.textContent = 'Sign in';
       (ex.kind === 'auth' && /password/i.test(ex.message) ? pw : user).focus();
+    } finally {
+      clearTimeout(slow);
     }
   };
+}
+
+function netHelpHTML(api) {
+  return `<p><strong>Your phone or computer couldn't reach the WatchPower cloud.</strong> It's in Hong Kong, and some networks and VPNs block or stall secure connections to it. Things to try:</p>
+    <ul>
+      <li>Turn off your VPN, or exclude this site from it, then sign in again.</li>
+      <li>Switch between Wi-Fi and mobile data.</li>
+      <li><a href="${esc(testUrl(api))}" target="_blank" rel="noopener">Test the connection</a>. This opens the cloud in a new tab. If you see a short line of text starting with <code>{"err"</code>, this browser can reach it, so try signing in again. If the tab keeps loading or shows an error, something on your network is blocking it.</li>
+    </ul>`;
 }
 
 function showFatal(err) {

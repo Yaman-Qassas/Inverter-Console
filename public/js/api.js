@@ -1,7 +1,7 @@
 // The data layer the dashboard uses. Two interchangeable back ends:
 // CloudApi (your inverter, via the WatchPower cloud) and DemoApi (simulated).
 
-import { CloudClient, CloudError, DEFAULT_API, hashPassword } from './cloud.js';
+import { CloudClient, CloudError, DEFAULT_API, hashPassword, testUrl } from './cloud.js';
 import { buildLive, buildDay } from './normalize.js';
 import { DemoApi } from './demo.js';
 
@@ -164,4 +164,4 @@ export function demo() {
   return new DemoApi();
 }
 
-export { DEFAULT_API };
+export { DEFAULT_API, testUrl };

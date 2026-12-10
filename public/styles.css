@@ -570,3 +570,9 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   .node[data-active="true"] { border: 2px solid CanvasText; }
 }
 .change > span svg { width: 18px; height: 18px; color: var(--ink-3); display: block; }
+.netfail { font-size: .9375rem; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 12px 14px; margin-top: -6px; }
+.netfail p { margin-bottom: 6px; }
+.netfail strong { color: var(--ink); font-weight: 600; }
+.netfail ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.netfail a { color: var(--load); font-weight: 500; }
+.netfail code { font-size: .85em; }

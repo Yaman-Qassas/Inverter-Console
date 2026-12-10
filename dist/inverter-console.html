@@ -584,6 +584,12 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   .node[data-active="true"] { border: 2px solid CanvasText; }
 }
 .change > span svg { width: 18px; height: 18px; color: var(--ink-3); display: block; }
+.netfail { font-size: .9375rem; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 12px 14px; margin-top: -6px; }
+.netfail p { margin-bottom: 6px; }
+.netfail strong { color: var(--ink); font-weight: 600; }
+.netfail ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.netfail a { color: var(--load); font-weight: 500; }
+.netfail code { font-size: .85em; }
 
 </style>
   <script>
@@ -691,6 +697,11 @@ __m['cloud.js'] = (() => {
 const { sha1 } = __m['sha1.js'];
 
 const DEFAULT_API = 'https://android.shinemonitor.com/public/';
+
+/** A URL that, opened in a browser tab, shows whether this browser can reach the cloud. */
+function testUrl(api = DEFAULT_API) {
+  return `${api}?action=queryPlants`;
+}
 const COMPANY_KEY = 'bnrl_frRFjEz8Mkn';
 const SUFFIX =
   '&i18n=en_US&lang=en_US&source=1&_app_client_=android' +
@@ -728,17 +739,31 @@ class CloudClient {
     this._queue = Promise.resolve(); // the datalogger handles one request at a time
   }
 
-  async _get(url) {
+  /**
+   * GET a signed URL. `build` makes the URL (with a fresh salt) for each attempt.
+   * A timeout or network failure is retried once, except for writes.
+   */
+  async _get(build, { retry = true } = {}) {
+    try {
+      return await this._fetchOnce(build());
+    } catch (err) {
+      if (!retry || err.kind !== 'network' || err.code) throw err;
+      return this._fetchOnce(build());
+    }
+  }
+
+  async _fetchOnce(url) {
     let res;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const host = new URL(this.api).host;
     try {
       res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
     } catch (err) {
       throw new CloudError(
         err.name === 'AbortError'
-          ? 'The WatchPower cloud did not answer in time. Try again in a moment.'
-          : "Couldn't reach the WatchPower cloud. Check your internet connection.",
+          ? `The WatchPower cloud (${host}) didn't answer in time.`
+          : `Couldn't connect to the WatchPower cloud (${host}).`,
         undefined,
         'network',
       );
@@ -756,10 +781,11 @@ class CloudClient {
   async login() {
     if (this._loggingIn) return this._loggingIn;
     this._loggingIn = (async () => {
-      const salt = String(Date.now());
       const action = `&action=authSource&usr=${enc(this.username)}&company-key=${COMPANY_KEY}${SUFFIX}`;
-      const sign = sha1(salt + this.pwdHash + action);
-      const data = await this._get(`${this.api}?sign=${sign}&salt=${salt}${action}`);
+      const data = await this._get(() => {
+        const salt = String(Date.now());
+        return `${this.api}?sign=${sha1(salt + this.pwdHash + action)}&salt=${salt}${action}`;
+      });
       if (data.err !== 0 || !data.dat?.token) {
         const msg =
           data.err === 0x0105
@@ -791,10 +817,14 @@ class CloudClient {
     let act = `&action=${action}`;
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) act += `&${k}=${enc(v)}`;
     act += SUFFIX;
-    const salt = String(Date.now());
     const { token, secret } = this.session;
-    const sign = sha1(salt + secret + token + act);
-    const data = await this._get(`${this.api}?sign=${sign}&salt=${salt}&token=${enc(token)}${act}`);
+    const data = await this._get(
+      () => {
+        const salt = String(Date.now());
+        return `${this.api}?sign=${sha1(salt + secret + token + act)}&salt=${salt}&token=${enc(token)}${act}`;
+      },
+      { retry: action !== 'ctrlDevice' }, // never repeat a settings change by accident
+    );
     if (data.err === 0) return data.dat;
     if (!retried && SESSION_ERRORS.has(data.err)) {
       this.session = null;
@@ -892,7 +922,7 @@ function tsString(raw) {
   return String(raw).trim().replace(' ', 'T');
 }
 
-return { DEFAULT_API, CloudError, hashPassword, CloudClient };
+return { DEFAULT_API, testUrl, CloudError, hashPassword, CloudClient };
 })();
 
 __m['normalize.js'] = (() => {
@@ -1405,7 +1435,7 @@ __m['api.js'] = (() => {
 // The data layer the dashboard uses. Two interchangeable back ends:
 // CloudApi (your inverter, via the WatchPower cloud) and DemoApi (simulated).
 
-const { CloudClient, CloudError, DEFAULT_API, hashPassword } = __m['cloud.js'];
+const { CloudClient, CloudError, DEFAULT_API, hashPassword, testUrl } = __m['cloud.js'];
 const { buildLive, buildDay } = __m['normalize.js'];
 const { DemoApi } = __m['demo.js'];
 
@@ -1570,7 +1600,7 @@ function demo() {
 
 
 
-return { CloudError, DEFAULT_API, savedAccount, forgetAccount, wantsDemo, setDemo, canRemember, signIn, resume, demo };
+return { CloudError, DEFAULT_API, testUrl, savedAccount, forgetAccount, wantsDemo, setDemo, canRemember, signIn, resume, demo };
 })();
 
 __m['chart.js'] = (() => {
@@ -1962,7 +1992,7 @@ return { GRID_ON_VOLTS, gridTimeline, gridStreak };
 })();
 
 __m['app.js'] = (() => {
-const { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API } = __m['api.js'];
+const { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } = __m['api.js'];
 const { lineChart, getZoom, setZoom, onZoom, redrawCharts, formatDayFraction } = __m['chart.js'];
 const { gridTimeline, gridStreak, GRID_ON_VOLTS } = __m['grid.js'];
 const { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits } = __m['format.js'];
@@ -2182,7 +2212,8 @@ function renderChrome() {
     notes.push(`<div><span>You're exploring with simulated data.</span><button class="btn" type="button" data-signin>Sign in to your inverter</button></div>`);
   }
   if (state.liveError) {
-    notes.push(`<div class="bad">${ICON.alert}<span>Couldn't load new data: ${esc(state.liveError.message)}</span><button class="btn ghost" type="button" data-retry>Try again</button></div>`);
+    const tip = state.liveError.kind === 'network' ? ' If you use a VPN, try turning it off.' : '';
+    notes.push(`<div class="bad">${ICON.alert}<span>Couldn't load new data: ${esc(state.liveError.message)}${tip}</span><button class="btn ghost" type="button" data-retry>Try again</button></div>`);
   }
   if (state.seenAt && Date.now() - state.seenAt > STALE_MS) {
     notes.push(`<div class="warn">${ICON.alert}<span>No new readings for ${duration((Date.now() - state.seenAt) / 3600_000)}. The datalogger normally sends one every 5 minutes, so check its power and Wi-Fi.</span></div>`);
@@ -3285,6 +3316,7 @@ function renderLogin({ message = '', username = '' } = {}) {
           </div>
         </details>
         <p class="error" id="l-err" role="alert">${esc(message)}</p>
+        <div class="netfail" id="l-help" hidden></div>
         <button class="btn primary wide" type="submit" id="l-go">Sign in</button>
         <div class="or" aria-hidden="true"><span>or</span></div>
         <button class="btn wide" type="button" id="l-demo">Explore with demo data</button>
@@ -3311,17 +3343,35 @@ function renderLogin({ message = '', username = '' } = {}) {
     if (!pw.value) return (err.textContent = 'Enter your password.'), pw.focus();
     go.disabled = true;
     go.textContent = 'Signing in…';
+    $('#l-help').hidden = true;
+    const slow = setTimeout(() => (go.textContent = 'Still connecting to the WatchPower cloud…'), 6000);
     try {
       state.api = await signIn({ username: user.value, password: pw.value, remember: $('#l-remember').checked, api: $('#l-api').value });
       pw.value = '';
       await start();
     } catch (ex) {
       err.textContent = ex.message;
+      if (ex.kind === 'network') {
+        const help = $('#l-help');
+        help.innerHTML = netHelpHTML($('#l-api').value.trim() || DEFAULT_API);
+        help.hidden = false;
+      }
       go.disabled = false;
       go.textContent = 'Sign in';
       (ex.kind === 'auth' && /password/i.test(ex.message) ? pw : user).focus();
+    } finally {
+      clearTimeout(slow);
     }
   };
+}
+
+function netHelpHTML(api) {
+  return `<p><strong>Your phone or computer couldn't reach the WatchPower cloud.</strong> It's in Hong Kong, and some networks and VPNs block or stall secure connections to it. Things to try:</p>
+    <ul>
+      <li>Turn off your VPN, or exclude this site from it, then sign in again.</li>
+      <li>Switch between Wi-Fi and mobile data.</li>
+      <li><a href="${esc(testUrl(api))}" target="_blank" rel="noopener">Test the connection</a>. This opens the cloud in a new tab. If you see a short line of text starting with <code>{"err"</code>, this browser can reach it, so try signing in again. If the tab keeps loading or shows an error, something on your network is blocking it.</li>
+    </ul>`;
 }
 
 function showFatal(err) {

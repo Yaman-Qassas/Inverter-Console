@@ -9,6 +9,11 @@
 import { sha1 } from './sha1.js';
 
 export const DEFAULT_API = 'https://android.shinemonitor.com/public/';
+
+/** A URL that, opened in a browser tab, shows whether this browser can reach the cloud. */
+export function testUrl(api = DEFAULT_API) {
+  return `${api}?action=queryPlants`;
+}
 const COMPANY_KEY = 'bnrl_frRFjEz8Mkn';
 const SUFFIX =
   '&i18n=en_US&lang=en_US&source=1&_app_client_=android' +
@@ -46,17 +51,31 @@ export class CloudClient {
     this._queue = Promise.resolve(); // the datalogger handles one request at a time
   }
 
-  async _get(url) {
+  /**
+   * GET a signed URL. `build` makes the URL (with a fresh salt) for each attempt.
+   * A timeout or network failure is retried once, except for writes.
+   */
+  async _get(build, { retry = true } = {}) {
+    try {
+      return await this._fetchOnce(build());
+    } catch (err) {
+      if (!retry || err.kind !== 'network' || err.code) throw err;
+      return this._fetchOnce(build());
+    }
+  }
+
+  async _fetchOnce(url) {
     let res;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const host = new URL(this.api).host;
     try {
       res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
     } catch (err) {
       throw new CloudError(
         err.name === 'AbortError'
-          ? 'The WatchPower cloud did not answer in time. Try again in a moment.'
-          : "Couldn't reach the WatchPower cloud. Check your internet connection.",
+          ? `The WatchPower cloud (${host}) didn't answer in time.`
+          : `Couldn't connect to the WatchPower cloud (${host}).`,
         undefined,
         'network',
       );
@@ -74,10 +93,11 @@ export class CloudClient {
   async login() {
     if (this._loggingIn) return this._loggingIn;
     this._loggingIn = (async () => {
-      const salt = String(Date.now());
       const action = `&action=authSource&usr=${enc(this.username)}&company-key=${COMPANY_KEY}${SUFFIX}`;
-      const sign = sha1(salt + this.pwdHash + action);
-      const data = await this._get(`${this.api}?sign=${sign}&salt=${salt}${action}`);
+      const data = await this._get(() => {
+        const salt = String(Date.now());
+        return `${this.api}?sign=${sha1(salt + this.pwdHash + action)}&salt=${salt}${action}`;
+      });
       if (data.err !== 0 || !data.dat?.token) {
         const msg =
           data.err === 0x0105
@@ -109,10 +129,14 @@ export class CloudClient {
     let act = `&action=${action}`;
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) act += `&${k}=${enc(v)}`;
     act += SUFFIX;
-    const salt = String(Date.now());
     const { token, secret } = this.session;
-    const sign = sha1(salt + secret + token + act);
-    const data = await this._get(`${this.api}?sign=${sign}&salt=${salt}&token=${enc(token)}${act}`);
+    const data = await this._get(
+      () => {
+        const salt = String(Date.now());
+        return `${this.api}?sign=${sha1(salt + secret + token + act)}&salt=${salt}&token=${enc(token)}${act}`;
+      },
+      { retry: action !== 'ctrlDevice' }, // never repeat a settings change by accident
+    );
     if (data.err === 0) return data.dat;
     if (!retried && SESSION_ERRORS.has(data.err)) {
       this.session = null;
