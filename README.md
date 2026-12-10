@@ -25,6 +25,11 @@ talks directly to the WatchPower cloud, so there is no server to set up.
   are listed in groups and can be searched.
 - **Sign in once**: tick *Remember me on this device* and the console opens straight to
   your inverter next time.
+- **English and Arabic**: switch language with the **ع / EN** button at the top. Arabic uses a
+  right-to-left layout with natural phrasing, including inverter setting names and statuses.
+  Charts and the power diagram keep time and layout left to right.
+- **Light and dark mode**: switch with the sun/moon button at the top, or choose *Match device*
+  under Device → Preferences.
 - **Works on phones**: a bottom tab bar, a dark mode, and you can add it to your home screen.
 
 ## Use it
@@ -112,6 +117,7 @@ Files:
 - `public/js/demo.js`: a simulated 48 V, 5 kW system
 - `public/js/chart.js`: the line charts (zoom, hover, show and hide lines)
 - `public/js/grid.js`: grid on/out periods and outage durations from the day's readings
+- `public/js/i18n.js`: English and Arabic text, Arabic number grammar, and translations of inverter setting names and values
 - `public/js/sha1.js`: SHA-1 for request signing (works on plain `http://` pages too)
 - `tools/build.mjs`: bundles everything into `dist/inverter-console.html` (`npm run build`)
 

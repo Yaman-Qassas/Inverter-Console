@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2230%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%2314202b%22%2F%3E%3Cpath%20d%3D%22M17.8%206%2010.5%2017h5.2l-1.3%209%207.3-11h-5.2z%22%20fill%3D%22%23e39a00%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
 /* ---------- Tokens ---------- */
 :root {
@@ -41,8 +41,8 @@
   --focus: #257de0;
   --shadow: 0 1px 2px rgb(20 32 43 / .06), 0 6px 24px -12px rgb(20 32 43 / .18);
 
-  --font: 'Barlow', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-num: 'Barlow Semi Condensed', 'Barlow', ui-sans-serif, system-ui, sans-serif;
+  --font: 'Barlow', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-num: 'Barlow Semi Condensed', 'Barlow', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
 
   --r-lg: 18px;
   --r-md: 12px;
@@ -120,8 +120,8 @@ p { margin: 0; }
 a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
-.skip { position: absolute; left: -999px; top: 8px; background: var(--panel); padding: 8px 12px; z-index: 50; border-radius: 8px; }
-.skip:focus { left: 8px; }
+.skip { position: absolute; inset-inline-start: -999px; top: 8px; background: var(--panel); padding: 8px 12px; z-index: 50; border-radius: 8px; }
+.skip:focus { inset-inline-start: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .muted { color: var(--ink-2); }
@@ -147,7 +147,7 @@ button, input, select { font: inherit; color: inherit; }
 .brand-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { font-size: .8125rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.tabs { display: flex; gap: 2px; margin-left: auto; background: var(--panel-2); padding: 3px; border-radius: 12px; border: 1px solid var(--rule); }
+.tabs { display: flex; gap: 2px; margin-inline-start: auto; background: var(--panel-2); padding: 3px; border-radius: 12px; border: 1px solid var(--rule); }
 .tabs a {
   display: flex; align-items: center; gap: 7px;
   padding: 7px 14px; border-radius: 9px;
@@ -217,14 +217,14 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .readout-note { font-size: .875rem; color: var(--ink-2); }
 .readout-note a { color: var(--load); text-underline-offset: 3px; }
 .readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--rule); padding-top: 16px; }
-.readout { display: grid; gap: 4px; align-content: start; padding-right: 12px; }
-.readout + .readout { padding-left: 14px; border-left: 1px solid var(--rule); }
+.readout { display: grid; gap: 4px; align-content: start; padding-inline-end: 12px; }
+.readout + .readout { padding-inline-start: 14px; border-inline-start: 1px solid var(--rule); }
 .readout-label { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: .875rem; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--c, var(--ink-3)); }
 .readout-value { font-family: var(--font-num); font-weight: 600; font-size: clamp(1.5rem, 1.1rem + 1vw, 2rem); line-height: 1.1; }
 .readout-text { font-weight: 600; font-size: 1.0625rem; line-height: 1.3; }
 .readout-text a { color: var(--load); text-underline-offset: 3px; }
-.readout-value small { font-size: .55em; font-weight: 500; color: var(--ink-2); margin-left: 2px; }
+.readout-value small { font-size: .55em; font-weight: 500; color: var(--ink-2); margin-inline-start: 2px; }
 
 /* ---------- Energy flow (one-line diagram) ---------- */
 .flow {
@@ -251,7 +251,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .node-icon { width: 28px; height: 28px; color: var(--c); }
 .node-name { font-size: .8125rem; color: var(--ink-2); }
 .node-value { font-family: var(--font-num); font-weight: 600; font-size: clamp(1.5rem, 1rem + 1.5vw, 2.375rem); line-height: 1.05; letter-spacing: -.01em; white-space: nowrap; }
-.node-value small { font-size: .62em; font-weight: 500; color: var(--ink-2); margin-left: 2px; }
+.node-value small { font-size: .62em; font-weight: 500; color: var(--ink-2); margin-inline-start: 2px; }
 .node.inverter .node-value small { color: inherit; }
 .node-meta { font-size: .8125rem; color: var(--ink-2); min-height: 1.2em; }
 .node.solar { --c: var(--solar); grid-area: 1 / 3; }
@@ -298,10 +298,10 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 /* ---------- Today strip ---------- */
 .today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; overflow: hidden; }
 .today > div { padding: 16px clamp(14px, 2vw, 22px); display: grid; gap: 2px; align-content: start; }
-.today > div + div { border-left: 1px solid var(--rule); }
+.today > div + div { border-inline-start: 1px solid var(--rule); }
 .stat-label { display: flex; gap: 6px; align-items: center; font-size: .875rem; color: var(--ink-2); }
 .stat-value { font-family: var(--font-num); font-weight: 600; font-size: 1.625rem; line-height: 1.15; }
-.stat-value small { font-size: .6em; color: var(--ink-2); font-weight: 500; margin-left: 2px; }
+.stat-value small { font-size: .6em; color: var(--ink-2); font-weight: 500; margin-inline-start: 2px; }
 .stat-note { font-size: .8125rem; color: var(--ink-3); }
 
 /* ---------- Charts ---------- */
@@ -391,7 +391,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .outages li { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); font-size: .9375rem; }
 .outages .when { font-weight: 600; min-width: 9.5em; }
 .outages .dur { color: var(--ink-2); min-width: 8em; }
-.outages .linkbtn { margin-left: auto; font-size: .875rem; }
+.outages .linkbtn { margin-inline-start: auto; font-size: .875rem; }
 .outages .none { color: var(--ink-2); }
 
 /* ---------- Readings ---------- */
@@ -400,7 +400,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .readings h3 { display: flex; align-items: center; gap: 8px; font-size: .9375rem; padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); font-size: .9375rem; }
 .kv dt { color: var(--ink-2); }
-.kv dd { margin: 0; font-weight: 500; text-align: right; }
+.kv dd { margin: 0; font-weight: 500; text-align: end; }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: .8125rem; font-weight: 500; background: var(--panel-2); border: 1px solid var(--rule); color: var(--ink-2); }
 .pill.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
 .pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
@@ -431,7 +431,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
   min-height: 40px; padding: 0 12px; border-radius: 10px;
   border: 1px solid var(--rule-strong); background: var(--panel);
 }
-.select { padding-right: 30px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%237b8895' stroke-width='1.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.select { padding-inline-end: 30px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%237b8895' stroke-width='1.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+[dir="rtl"] .select { background-position: left 10px center; }
 .field { display: grid; gap: 6px; }
 .field label { font-weight: 500; }
 .field .hint { font-size: .875rem; color: var(--ink-2); }
@@ -441,16 +442,16 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .choice {
   position: relative; display: grid; gap: 4px; align-content: start;
   padding: 14px 16px; border-radius: var(--r-md);
-  border: 1px solid var(--rule-strong); background: var(--panel); cursor: pointer; text-align: left;
+  border: 1px solid var(--rule-strong); background: var(--panel); cursor: pointer; text-align: start;
 }
 .choice:hover { border-color: var(--ink-3); }
 .choice[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .choice[aria-checked="true"]::after {
-  content: ""; position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; border-radius: 50%;
+  content: ""; position: absolute; top: 14px; inset-inline-end: 14px; width: 18px; height: 18px; border-radius: 50%;
   background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
 }
 :root[data-theme="dark"] .choice[aria-checked="true"]::after { filter: invert(1); }
-.choice-title { font-weight: 600; padding-right: 26px; }
+.choice-title { font-weight: 600; padding-inline-end: 26px; }
 .choice-desc { font-size: .875rem; color: var(--ink-2); }
 .choice-path { display: flex; gap: 4px; margin-top: 6px; }
 .choice-path i { height: 6px; flex: 1; border-radius: 3px; background: var(--c); }
@@ -469,7 +470,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .setting-now { font-size: .875rem; color: var(--ink-2); }
 .setting-edit { display: flex; gap: 8px; align-items: center; }
 .setting-edit .select, .setting-edit .input { min-width: 170px; max-width: 46vw; }
-.setting.danger .setting-name::after { content: "Resets data"; margin-left: 8px; font-size: .75rem; color: var(--bad); font-weight: 500; }
+.setting.danger .setting-name::after { content: attr(data-danger); margin-inline-start: 8px; font-size: .75rem; color: var(--bad); font-weight: 500; }
 
 /* ---------- Dialog ---------- */
 .sheet {
@@ -507,8 +508,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .login-head h1 { font-family: var(--font-num); font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem); line-height: 1.08; text-wrap: balance; }
 .login .input { width: 100%; min-height: 46px; font-size: 1rem; }
 .pw-wrap { position: relative; }
-.pw-wrap .input { padding-right: 76px; }
-.pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 12px; font-size: .875rem; color: var(--ink-2); }
+.pw-wrap .input { padding-inline-end: 76px; }
+.pw-toggle { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 12px; font-size: .875rem; color: var(--ink-2); }
 .check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--ink); flex: none; }
 .check > span { display: grid; gap: 2px; }
@@ -532,8 +533,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 /* ---------- Table ---------- */
 .table-wrap { overflow: auto; max-height: 520px; border: 1px solid var(--rule); border-radius: var(--r-md); }
 table { border-collapse: collapse; width: 100%; font-size: .875rem; }
-th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; }
+th, td { padding: 8px 12px; text-align: end; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: start; }
 th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; color: var(--ink-2); }
 
 /* ---------- Responsive ---------- */
@@ -556,9 +557,9 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   .tabs a { flex-direction: column; gap: 2px; font-size: .75rem; padding: 6px 4px; flex: 1; justify-content: center; }
   .tabs a[aria-current="page"] { box-shadow: none; background: var(--panel-2); }
   .tabs a svg { width: 22px; height: 22px; }
-  .freshness { margin-left: auto; }
+  .freshness { margin-inline-start: auto; }
   .today { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .today > div:nth-child(3) { border-left: 0; }
+  .today > div:nth-child(3) { border-inline-start: 0; }
   .today > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
   .setting { grid-template-columns: 1fr; }
   .setting-edit .select, .setting-edit .input { flex: 1; max-width: none; min-width: 0; }
@@ -569,7 +570,7 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
 }
 @media (max-width: 420px) {
   .freshness #freshnessText { display: none; }
-  .readout + .readout { padding-left: 10px; }
+  .readout + .readout { padding-inline-start: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -587,18 +588,48 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
 .netfail { font-size: .9375rem; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 12px 14px; margin-top: -6px; }
 .netfail p { margin-bottom: 6px; }
 .netfail strong { color: var(--ink); font-weight: 600; }
-.netfail ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.netfail ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; }
 .netfail a { color: var(--load); font-weight: 500; }
 .netfail code { font-size: .85em; }
+
+/* ---------- Header buttons: language and theme ---------- */
+.top-actions { display: flex; gap: 6px; }
+.iconbtn {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border-radius: 999px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink-2); cursor: pointer;
+}
+.iconbtn:hover { color: var(--ink); border-color: var(--rule-strong); }
+.iconbtn svg { width: 18px; height: 18px; }
+.lang-btn { font-weight: 600; font-size: .875rem; }
+.lang-btn:lang(ar) { font-family: 'IBM Plex Sans Arabic', var(--font); font-size: 1.125rem; line-height: 1; padding-bottom: 3px; }
+
+/* ---------- Arabic / right-to-left ---------- */
+/* Arabic script needs more leading than Barlow headings, and no letter-spacing (it breaks joins). */
+:root[lang="ar"] body { line-height: 1.7; }
+:root[lang="ar"] .hero-headline { line-height: 1.35; letter-spacing: 0; font-weight: 600; }
+:root[lang="ar"] .login-head h1, :root[lang="ar"] .grid-state strong { line-height: 1.4; }
+:root[lang="ar"] .node-value, :root[lang="ar"] .daynav h1 { letter-spacing: 0; }
+:root[lang="ar"] h1, :root[lang="ar"] h2, :root[lang="ar"] h3 { line-height: 1.45; }
+/* Time runs left to right on charts and timelines, and the power diagram keeps its layout. */
+[dir="rtl"] .chart, [dir="rtl"] .timeline, [dir="rtl"] .flow { direction: ltr; }
+[dir="rtl"] .chart .tooltip, [dir="rtl"] .flow .node { direction: rtl; }
+[dir="rtl"] .flip-rtl svg { transform: scaleX(-1); }
+/* Numbers with units stay in reading order inside Arabic text. */
+[dir="rtl"] .num, [dir="rtl"] .stat-value, [dir="rtl"] .readout-value, [dir="rtl"] .node-value { unicode-bidi: isolate; }
 
 </style>
   <script>
     // Apply the saved theme before first paint.
     try { const t = localStorage.getItem('wpc.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+    try {
+      const p = JSON.parse(localStorage.getItem('wpc.prefs') || '{}');
+      const l = p.lang || (/^ar\b/i.test(navigator.language || '') ? 'ar' : 'en');
+      if (l === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }
+    } catch {}
   </script>
 </head>
 <body>
-  <a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to content</a>
+  <a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()" data-i18n="Skip to content">Skip to content</a>
 
   <header class="topbar">
     <div class="topbar-inner">
@@ -609,23 +640,27 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
           <span class="brand-sub" id="deviceSub">Connecting…</span>
         </span>
       </a>
-      <nav class="tabs" aria-label="Sections">
+      <nav class="tabs" aria-label="Sections" data-i18n-aria="Sections">
         <a href="#overview" data-tab="overview">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zm0 7h6v-4H4zm10 0h6v-9h-6zm0-16v4h6V4z"/></svg>
-          <span>Overview</span></a>
+          <span data-i18n="Overview">Overview</span></a>
         <a href="#history" data-tab="history">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>History</span></a>
+          <span data-i18n="History">History</span></a>
         <a href="#controls" data-tab="controls">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v6m0 4v6m7-16v2m0 4v10m7-16v10m0 4v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="8" r="2.2"/><circle cx="19" cy="16" r="2.2"/></svg>
-          <span>Controls</span></a>
+          <span data-i18n="Controls">Controls</span></a>
         <a href="#device" data-tab="device">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Device</span></a>
+          <span data-i18n="Device">Device</span></a>
       </nav>
       <button class="freshness" id="freshness" type="button" title="Refresh now">
         <span class="dot" aria-hidden="true"></span><span id="freshnessText">Loading</span>
       </button>
+      <div class="top-actions">
+        <button class="iconbtn lang-btn" id="langBtn" type="button"></button>
+        <button class="iconbtn" id="themeBtn" type="button"></button>
+      </div>
     </div>
   </header>
 
@@ -638,7 +673,7 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
       <h2 id="confirmTitle"></h2>
       <div id="confirmBody" class="sheet-body"></div>
       <div class="sheet-actions">
-        <button value="cancel" class="btn ghost" type="submit">Cancel</button>
+        <button value="cancel" class="btn ghost" type="submit" data-i18n="Cancel">Cancel</button>
         <button value="ok" class="btn primary" id="confirmOk" type="submit">Apply</button>
       </div>
     </form>
@@ -685,6 +720,568 @@ function sha1(str) {
 return { sha1 };
 })();
 
+__m['i18n.js'] = (() => {
+// English / Arabic text. English strings are the keys; Arabic is written for meaning,
+// not word-for-word. A key may carry a context after "|" (e.g. "Outages|count"); the
+// part before "|" is the English text.
+
+let lang = 'en';
+const getLang = () => lang;
+const isRTL = () => lang === 'ar';
+/** Locale for dates and times: Arabic month and day names, Western digits. */
+const locale = () => (lang === 'ar' ? 'ar-KW-u-nu-latn' : undefined);
+
+function setLang(l) {
+  lang = l === 'ar' ? 'ar' : 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+}
+
+/** Translate `key`, filling {placeholders} from `vars`. */
+function t(key, vars = {}) {
+  const s = (lang === 'ar' && AR[key]) || key.split('|')[0];
+  return s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+}
+
+const nk = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Translate a name the inverter sends (setting or reading title). Unknown names stay as sent. */
+const tn = (name) => (lang === 'ar' && NAMES[nk(name)]) || name;
+/** Translate a value the inverter sends (option label, status, mode). */
+const tv = (value) => (lang === 'ar' && VALUES[nk(value)]) || value;
+
+// ---- Arabic counting: 1, 2 (dual), 3–10 (plural), 11+ (singular) ----
+function count(n, [one, twoNom, twoGen, few, many, oneNom], gen) {
+  if (n === 1) return gen ? one : oneNom;
+  if (n === 2) return gen ? twoGen : twoNom;
+  if (n >= 3 && n <= 10) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+const HOURS = ['ساعة', 'ساعتان', 'ساعتين', 'ساعات', 'ساعة', 'ساعة واحدة'];
+const MINUTES = ['دقيقة', 'دقيقتان', 'دقيقتين', 'دقائق', 'دقيقة', 'دقيقة واحدة'];
+const DAYS = ['يوم', 'يومان', 'يومين', 'أيام', 'يومًا', 'يوم واحد'];
+
+/**
+ * A length of time. `gen` is for Arabic after a preposition ("منذ ساعتين" not "منذ ساعتان").
+ */
+function durationText(hours, { gen = false } = {}) {
+  if (!Number.isFinite(hours) || hours < 0) return null;
+  if (hours > 48) {
+    const d = Math.round(hours / 24);
+    return lang === 'ar' ? count(d, DAYS, gen) : `${d} days`;
+  }
+  const total = Math.round(hours * 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (lang !== 'ar') return h === 0 ? `${m} min` : m ? `${h} h ${m} min` : `${h} h`;
+  if (h === 0) return m === 0 ? '0 دقيقة' : count(m, MINUTES, gen);
+  const hs = count(h, HOURS, gen || (h === 1 && m > 0));
+  return m ? `${hs} و${count(m, MINUTES, gen)}` : hs;
+}
+
+// ---------------------------------------------------------------- interface text
+const AR = {
+  // chrome
+  'Skip to content': 'انتقل إلى المحتوى',
+  Sections: 'الأقسام',
+  Overview: 'نظرة عامة',
+  History: 'السجل',
+  Controls: 'التحكم',
+  Device: 'الجهاز',
+  'Inverter Console': 'لوحة الإنفرتر',
+  'For WatchPower inverters': 'لأجهزة إنفرتر WatchPower',
+  Cancel: 'إلغاء',
+  Apply: 'تطبيق',
+  Loading: 'جارٍ التحميل',
+  Offline: 'غير متصل',
+  'Updated {ago}': 'آخر تحديث {ago}',
+  Live: 'مباشر',
+  'Refresh now': 'حدّث الآن',
+  'New readings arrived at {time}.': 'وصلت قراءات جديدة الساعة {time}.',
+  'Inverter clock: {clock}.': 'ساعة الإنفرتر: {clock}.',
+  'Click to refresh.': 'اضغط للتحديث.',
+  'Switch to dark mode': 'التبديل إلى الوضع الداكن',
+  'Switch to light mode': 'التبديل إلى الوضع الفاتح',
+  'just now': 'الآن',
+  '{d} ago': 'منذ {d}',
+  Inverter: 'الإنفرتر',
+  'Demo data': 'بيانات تجريبية',
+  'Serial {sn}': 'الرقم التسلسلي {sn}',
+  'Home inverter (demo)': 'إنفرتر المنزل (تجريبي)',
+
+  // banners
+  "You're exploring with simulated data.": 'أنت تتصفح بيانات تجريبية.',
+  'Sign in to your inverter': 'سجّل الدخول إلى الإنفرتر',
+  "Couldn't load new data: {msg}": 'تعذّر تحميل بيانات جديدة: {msg}',
+  'If you use a VPN, try turning it off.': 'إذا كنت تستخدم VPN، فجرّب إيقافه.',
+  'Try again': 'إعادة المحاولة',
+  'No new readings for {d}. The datalogger normally sends one every 5 minutes, so check its power and Wi-Fi.':
+    'لم تصل قراءات جديدة منذ {d}. يرسل جهاز الواي فاي قراءة كل 5 دقائق عادةً، لذا تحقّق من تشغيله واتصاله بالإنترنت.',
+  'Grid power is out.': 'الكهرباء مقطوعة.',
+  'Grid power has been out for {d} (since {time}).': 'الكهرباء مقطوعة منذ {d} (من {time}).',
+  'Grid power has been out for more than {d} (since {time}).': 'الكهرباء مقطوعة منذ أكثر من {d} (من {time}).',
+  'The house is running on solar and battery': 'المنزل يعمل على الطاقة الشمسية والبطارية',
+  'The house is running on battery': 'المنزل يعمل على البطارية',
+  ', about {d} left at this load': '، وتكفي البطارية لنحو {d} بهذا الاستهلاك',
+
+  // hero
+  'Connecting to your inverter': 'جارٍ الاتصال بالإنفرتر',
+  'Reading the inverter': 'جارٍ قراءة الإنفرتر',
+  "Can't reach the inverter right now": 'تعذّر الوصول إلى الإنفرتر حاليًا',
+  'Solar is carrying the house': 'الطاقة الشمسية تشغّل المنزل',
+  'Solar and battery are carrying the house': 'الطاقة الشمسية والبطارية تشغّلان المنزل',
+  'Running on battery': 'المنزل يعمل على البطارية',
+  'Solar is powering the house and charging the battery': 'الطاقة الشمسية تشغّل المنزل وتشحن البطارية',
+  'Solar and battery are sharing the load': 'الطاقة الشمسية والبطارية تتقاسمان الحمل',
+  'Solar is powering the house': 'الطاقة الشمسية تشغّل المنزل',
+  'Solar and grid are sharing the load': 'الطاقة الشمسية والشبكة تتقاسمان الحمل',
+  'On grid power, charging the battery': 'المنزل على كهرباء الشبكة، والبطارية تُشحن',
+  'Running on grid power': 'المنزل يعمل على كهرباء الشبكة',
+  'Standing by': 'في وضع الاستعداد',
+  'The house is using {p}.': 'استهلاك المنزل الآن {p}.',
+  'Battery is at {soc}, charging at {p}.': 'البطارية عند {soc} وتُشحن بقدرة {p}.',
+  'Battery is at {soc}, charging at {p} (full in about {d}).': 'البطارية عند {soc} وتُشحن بقدرة {p}، وتمتلئ خلال {d} تقريبًا.',
+  'Battery is at {soc}.': 'البطارية عند {soc}.',
+  'Battery is at {soc}, about {d} left at this rate.': 'البطارية عند {soc}، وتكفي لنحو {d} بهذا المعدل.',
+  'Battery is at {soc}, resting.': 'البطارية عند {soc}، دون شحن أو تفريغ.',
+  Battery: 'البطارية',
+  'Power source order': 'ترتيب مصادر الطاقة',
+  'Lasts about {d}': 'تكفي لنحو {d}',
+  'Full in about {d}': 'تمتلئ خلال {d} تقريبًا',
+  Full: 'ممتلئة',
+  Resting: 'ساكنة',
+  'Add battery size': 'أضف سعة البطارية',
+  '{link} to see time left': '{link} لمعرفة الوقت المتبقي',
+  Change: 'تغيير',
+  'See Controls': 'راجع صفحة التحكم',
+  'Checking…': 'جارٍ التحقق…',
+  'Where power is flowing right now': 'مسار الطاقة الآن',
+  Solar: 'الطاقة الشمسية',
+  Home: 'المنزل',
+  Grid: 'الشبكة',
+  'No grid power': 'لا توجد كهرباء',
+  '{pct} of capacity': '{pct} من القدرة',
+  Charging: 'قيد الشحن',
+  Discharging: 'قيد التفريغ',
+
+  // today
+  'Today so far': 'اليوم حتى الآن',
+  'Solar made': 'إنتاج الطاقة الشمسية',
+  'Peak {p} at {time}': 'الذروة {p} الساعة {time}',
+  'No sun yet today': 'لا إنتاج شمسي اليوم بعد',
+  'Home used': 'استهلاك المنزل',
+  'Since midnight': 'منذ منتصف الليل',
+  'From grid': 'من الشبكة',
+  'Peak {p} (estimated)': 'الذروة {p} (تقديرية)',
+  'Estimated from readings': 'تقدير من القراءات',
+  'Self-powered': 'الاكتفاء الذاتي',
+  "Of today's use from sun and battery": 'من استهلاك اليوم غطّته الشمس والبطارية',
+
+  // charts
+  'Power today': 'القدرة اليوم',
+  'Battery level': 'مستوى شحن البطارية',
+  'Lines shown on the chart': 'الخطوط الظاهرة في الرسم',
+  '+ charging, − discharging': '+ شحن، − تفريغ',
+  'Show or hide this line': 'إظهار هذا الخط أو إخفاؤه',
+  'Keep at least one line on the chart.': 'أبقِ خطًا واحدًا على الأقل في الرسم.',
+  'Time range': 'الفترة الزمنية',
+  'Whole day': 'اليوم كاملًا',
+  'Last 3 h': 'آخر 3 ساعات',
+  'Drag across a chart to zoom in': 'اسحب على الرسم لتكبير فترة معيّنة',
+  'Showing {from}–{to}': 'المعروض: {from}–{to}',
+  'Show whole day': 'عرض اليوم كاملًا',
+  'No readings in this time range': 'لا توجد قراءات في هذه الفترة',
+  'All lines are hidden': 'كل الخطوط مخفية',
+  '{series} on {date}': '{series} يوم {date}',
+  Voltage: 'الجهد',
+
+  // grid
+  'Grid power': 'كهرباء الشبكة',
+  "Times use the inverter's clock": 'الأوقات حسب ساعة الإنفرتر',
+  "This datalogger doesn't record grid voltage in its history, so outages can't be tracked yet.":
+    'جهاز الواي فاي هذا لا يسجّل جهد الشبكة في السجل، لذلك لا يمكن تتبّع الانقطاعات بعد.',
+  "This datalogger doesn't record grid voltage in its history, so outages can't be tracked for this day.":
+    'جهاز الواي فاي هذا لا يسجّل جهد الشبكة في السجل، لذلك لا يمكن تتبّع الانقطاعات لهذا اليوم.',
+  'Grid is on': 'الكهرباء متوفرة',
+  'Grid is out': 'الكهرباء مقطوعة',
+  'for {d}': 'منذ {d}',
+  'for more than {d}': 'منذ أكثر من {d}',
+  'since {time}': 'من الساعة {time}',
+  'since yesterday at {time}': 'من أمس الساعة {time}',
+  'since before yesterday': 'من قبل أمس',
+  'yesterday {time}': 'أمس {time}',
+  'On today': 'مدة التوفر اليوم',
+  'Out today': 'مدة الانقطاع اليوم',
+  'On|total': 'مدة التوفر',
+  'Out|total': 'مدة الانقطاع',
+  'Outages|count': 'عدد الانقطاعات',
+  'Outages|heading': 'الانقطاعات',
+  'No data': 'لا توجد بيانات',
+  'On|legend': 'متوفرة',
+  'Out|legend': 'مقطوعة',
+  'Grid on': 'الكهرباء متوفرة',
+  'Grid out': 'الكهرباء مقطوعة',
+  now: 'الآن',
+  '{d} so far': '{d} حتى الآن',
+  'Show on chart': 'عرض في الرسم',
+  'No outages so far today.': 'لم تنقطع الكهرباء اليوم حتى الآن.',
+  'No outages this day.': 'لم تنقطع الكهرباء في هذا اليوم.',
+  'Grid on {on}, out {off}, {n} outages': 'الكهرباء متوفرة {on} ومقطوعة {off}، وعدد الانقطاعات {n}',
+
+  // readings
+  'Live readings': 'القراءات الحالية',
+  'All readings': 'كل القراءات',
+  Power: 'القدرة',
+  Current: 'التيار',
+  Status: 'الحالة',
+  Charge: 'نسبة الشحن',
+  'Charging current': 'تيار الشحن',
+  'Discharge current': 'تيار التفريغ',
+  'Power (estimated)': 'القدرة (تقديرية)',
+  Frequency: 'التردد',
+  'Output to home': 'الخرج إلى المنزل',
+  'Apparent power': 'القدرة الظاهرية',
+  Load: 'نسبة الحمل',
+  'Inverter temperature': 'حرارة الإنفرتر',
+
+  // history
+  'Previous day': 'اليوم السابق',
+  'Next day': 'اليوم التالي',
+  'Pick a day': 'اختر يومًا',
+  'Show table': 'عرض الجدول',
+  'Hide table': 'إخفاء الجدول',
+  'Download CSV': 'تنزيل CSV',
+  'Day totals': 'إجماليات اليوم',
+  'Battery voltage': 'جهد البطارية',
+  Readings: 'القراءات',
+  'Nothing to download for this day.': 'لا توجد بيانات لتنزيلها في هذا اليوم.',
+  Today: 'اليوم',
+  "Couldn't load this day": 'تعذّر تحميل هذا اليوم',
+  'No solar recorded': 'لم يُسجَّل إنتاج شمسي',
+  '{n} readings': 'عدد القراءات: {n}',
+  Estimated: 'تقديري',
+  'Battery range': 'نطاق شحن البطارية',
+  'Self-powered {pct}': 'الاكتفاء الذاتي {pct}',
+  'No readings for this day': 'لا توجد قراءات لهذا اليوم',
+  'No readings for this day.': 'لا توجد قراءات لهذا اليوم.',
+  'The datalogger may have been offline, or this day is before it was installed.':
+    'ربما كان جهاز الواي فاي غير متصل، أو أن هذا اليوم يسبق تركيبه.',
+  'No readings yet today': 'لا توجد قراءات اليوم بعد',
+  'The datalogger uploads every few minutes. The chart fills in as data arrives.':
+    'يرسل جهاز الواي فاي القراءات كل بضع دقائق، وسيكتمل الرسم مع وصولها.',
+  Time: 'الوقت',
+  'Grid (est.)': 'الشبكة (تقديري)',
+  'Battery V': 'جهد البطارية',
+  'Battery power': 'قدرة البطارية',
+
+  // controls
+  'What powers the house': 'مصدر تشغيل المنزل',
+  'What charges the battery': 'مصدر شحن البطارية',
+  'All settings': 'كل الإعدادات',
+  'Changes go to the inverter through the WatchPower cloud and can take up to a minute.':
+    'تُرسَل التغييرات إلى الإنفرتر عبر سحابة WatchPower، وقد يستغرق تطبيقها دقيقة.',
+  'Search settings': 'ابحث في الإعدادات',
+  'Read values from inverter': 'قراءة القيم من الإنفرتر',
+  "Couldn't load the inverter's settings": 'تعذّر تحميل إعدادات الإنفرتر',
+  Reload: 'إعادة التحميل',
+  'Reading {i} of {n}': 'قراءة {i} من {n}',
+  "Read {ok} of {n} settings. The rest didn't answer; try again in a minute.":
+    'تمت قراءة {ok} من أصل {n}، ولم يستجب الباقي. أعد المحاولة بعد دقيقة.',
+  'Read all {n} settings from the inverter.': 'تمت قراءة جميع الإعدادات من الإنفرتر ({n}).',
+  "This inverter doesn't offer this setting through the cloud.": 'هذا الإنفرتر لا يتيح هذا الإعداد عبر السحابة.',
+  'Now: {v}': 'الحالي: {v}',
+  'Current value not read yet': 'لم تُقرأ القيمة الحالية بعد',
+  'Order: {list}': 'الترتيب: {list}',
+  'Inverter setting: {v}': 'الاسم في الإنفرتر: {v}',
+  'Choose to run': 'اختر للتنفيذ',
+  'Not read yet': 'لم تُقرأ بعد',
+  'Enter a value first.': 'أدخل قيمة أولًا.',
+  'No settings match': 'لا توجد إعدادات مطابقة',
+  'Nothing is called "{q}". Try a shorter word, like "charge" or "voltage".':
+    'لا يوجد إعداد باسم "{q}". جرّب كلمة أقصر مثل "شحن" أو "جهد".',
+  'Battery and charging': 'البطارية والشحن',
+  Output: 'الخرج',
+  'Grid input': 'دخل الشبكة',
+  System: 'النظام',
+  'Runs once when applied': 'يُنفَّذ مرة واحدة عند التطبيق',
+  'Sending to inverter…': 'جارٍ الإرسال إلى الإنفرتر…',
+  'Resets data': 'يمسح البيانات',
+  'Solar, battery, then grid': 'الشمسية ثم البطارية ثم الشبكة',
+  'Gets the most from solar and battery. Grid only steps in when the battery runs low.':
+    'أقصى استفادة من الطاقة الشمسية والبطارية، ولا تُستخدم الشبكة إلا عند انخفاض البطارية.',
+  'Solar, grid, then battery': 'الشمسية ثم الشبكة ثم البطارية',
+  'Solar first, grid fills the gap. The battery is saved for outages.':
+    'الطاقة الشمسية أولًا والشبكة تغطي النقص، وتُحفظ البطارية لأوقات الانقطاع.',
+  'Solar first': 'الطاقة الشمسية أولًا',
+  'Solar powers the house and the grid fills any gap. The battery is kept for outages.':
+    'تشغّل الطاقة الشمسية المنزل وتغطي الشبكة أي نقص، وتُحفظ البطارية لأوقات الانقطاع.',
+  'Grid first': 'الشبكة أولًا',
+  'The grid powers the house. Solar goes to charging the battery.': 'تشغّل الشبكة المنزل، وتذهب الطاقة الشمسية لشحن البطارية.',
+  'Solar only': 'الطاقة الشمسية فقط',
+  'The battery charges from solar only. The grid never charges it.': 'تُشحن البطارية من الطاقة الشمسية فقط، ولا تشحنها الشبكة أبدًا.',
+  'Solar and grid together': 'الشمسية والشبكة معًا',
+  'Both charge the battery at once for the fastest charge.': 'يشحن المصدران البطارية معًا للحصول على أسرع شحن.',
+  'Solar charges the battery. The grid helps only when solar is not enough.':
+    'تشحن الطاقة الشمسية البطارية، ولا تساعد الشبكة إلا عندما لا تكفي.',
+  'The grid charges the battery, with solar helping.': 'تشحن الشبكة البطارية بمساعدة الطاقة الشمسية.',
+  'Change {name}?': 'تغيير {name}؟',
+  '{name}?': '{name}؟',
+  Now: 'الحالي',
+  New: 'الجديد',
+  'This cannot be undone.': 'لا يمكن التراجع عن هذا.',
+  'The inverter acts on it straight away.': 'سينفّذه الإنفرتر فورًا.',
+  'The inverter usually picks up the change within a minute.': 'عادةً ما يطبّق الإنفرتر التغيير خلال دقيقة.',
+  'Run it': 'تنفيذ',
+  'Apply to inverter': 'تطبيق على الإنفرتر',
+  'Sent. The inverter still reports {v}; it may need a minute to switch.': 'تم الإرسال، لكن الإنفرتر ما زال يُظهر {v}. قد يحتاج دقيقة ليتغيّر.',
+  '{name}: done.': '{name}: تم.',
+  '{name} set to {v}.': 'تم ضبط {name} على {v}.',
+  "{name} wasn't changed. {msg}": 'لم يتغيّر {name}. {msg}',
+  Unknown: 'غير معروف',
+
+  // device
+  Showing: 'المعروض',
+  Preferences: 'التفضيلات',
+  'Battery size': 'سعة البطارية',
+  'Used to estimate how long the battery will last. A 48 V, 200 Ah bank is about 10.2 kWh.':
+    'تُستخدم لتقدير المدة التي تكفيها البطارية. بطارية 48 فولت بسعة 200 أمبير ساعة تعادل نحو 10.2 kWh.',
+  'Check for new data every': 'التحقق من البيانات الجديدة كل',
+  '30 seconds': '30 ثانية',
+  minute: 'دقيقة',
+  '2 minutes': 'دقيقتين',
+  '5 minutes': '5 دقائق',
+  'The datalogger uploads about every 5 minutes, so faster checks only catch new uploads sooner.':
+    'يرسل جهاز الواي فاي البيانات كل 5 دقائق تقريبًا، لذا فالتحقق الأسرع يلتقط القراءات الجديدة أبكر فقط.',
+  'Show power as': 'وحدة عرض القدرة',
+  Watts: 'واط',
+  Kilowatts: 'كيلوواط',
+  Appearance: 'المظهر',
+  'Match device': 'حسب الجهاز',
+  Light: 'فاتح',
+  Dark: 'داكن',
+  Language: 'اللغة',
+  Account: 'الحساب',
+  'You are exploring with simulated data.': 'أنت تتصفح بيانات تجريبية.',
+  'Signed in as {u}.': 'مسجّل الدخول باسم {u}.',
+  'Your login is saved on this device.': 'بيانات الدخول محفوظة على هذا الجهاز.',
+  'Your login is kept only until you close this tab.': 'تبقى بيانات الدخول محفوظة حتى إغلاق هذه الصفحة فقط.',
+  'Sign out': 'تسجيل الخروج',
+  'Everything the inverter reports': 'كل ما يرسله الإنفرتر',
+  'Filter readings': 'تصفية القراءات',
+  'Battery size saved: {n} kWh.': 'تم حفظ سعة البطارية: {n} kWh.',
+  'Battery size cleared.': 'تم مسح سعة البطارية.',
+  Name: 'الاسم',
+  'Serial number': 'الرقم التسلسلي',
+  'Datalogger PN': 'رقم جهاز الواي فاي (PN)',
+  Model: 'الطراز',
+  'Rated power': 'القدرة الاسمية',
+  'Battery system': 'نظام البطارية',
+  Firmware: 'البرنامج الثابت',
+  'Device code': 'رمز الجهاز',
+  'Inverter clock': 'ساعة الإنفرتر',
+  'Last new reading': 'آخر قراءة جديدة',
+  '{time} on this device': '{time} حسب هذا الجهاز',
+  'Data source': 'مصدر البيانات',
+  'Simulated in this browser': 'محاكاة في هذا المتصفح',
+  'WatchPower cloud': 'سحابة WatchPower',
+  Reading: 'القراءة',
+  Value: 'القيمة',
+  'No readings match': 'لا توجد قراءات مطابقة',
+  'No readings yet': 'لا توجد قراءات بعد',
+  'Try a different word.': 'جرّب كلمة أخرى.',
+  'They appear once the inverter reports.': 'ستظهر عندما يرسل الإنفرتر بياناته.',
+
+  // sign-in
+  'Sign in': 'تسجيل الدخول',
+  'Sign in with your WatchPower account': 'سجّل الدخول بحساب WatchPower',
+  'Use the same username and password as the WatchPower app.': 'استخدم اسم المستخدم وكلمة المرور نفسيهما في تطبيق WatchPower.',
+  Username: 'اسم المستخدم',
+  Password: 'كلمة المرور',
+  Show: 'إظهار',
+  Hide: 'إخفاء',
+  'Remember me on this device': 'تذكّرني على هذا الجهاز',
+  'Keeps you signed in. Your password is stored only as a scrambled hash. Leave this off on a shared computer.':
+    'يبقيك مسجّل الدخول. لا تُحفظ كلمة المرور نفسها، بل رمز مشفّر مشتق منها. لا تفعّل هذا الخيار على جهاز مشترك.',
+  'Connection settings': 'إعدادات الاتصال',
+  'Cloud address': 'عنوان السحابة',
+  'Leave empty unless your account lives on a different WatchPower server.': 'اتركه فارغًا ما لم يكن حسابك على خادم WatchPower آخر.',
+  or: 'أو',
+  'Explore with demo data': 'تصفّح ببيانات تجريبية',
+  'Your login goes straight from this browser to the WatchPower cloud. This page has no server of its own.':
+    'تُرسَل بيانات الدخول من هذا المتصفح إلى سحابة WatchPower مباشرةً، ولا يوجد خادم خاص بهذه الصفحة.',
+  'Enter your WatchPower username.': 'أدخل اسم المستخدم في WatchPower.',
+  'Enter your password.': 'أدخل كلمة المرور.',
+  'Signing in…': 'جارٍ تسجيل الدخول…',
+  'Still connecting to the WatchPower cloud…': 'ما زال الاتصال بسحابة WatchPower جاريًا…',
+  '{msg} Sign in again.': '{msg} سجّل الدخول مرة أخرى.',
+  "Your phone or computer couldn't reach the WatchPower cloud.": 'تعذّر على جهازك الوصول إلى سحابة WatchPower.',
+  "It's in Hong Kong, and some networks and VPNs block or stall secure connections to it. Things to try:":
+    'خوادمها في هونغ كونغ، وبعض الشبكات وخدمات VPN تحجب الاتصال الآمن بها أو تبطئه. جرّب ما يلي:',
+  'Turn off your VPN, or exclude this site from it, then sign in again.': 'أوقف VPN أو استثنِ هذا الموقع منه، ثم سجّل الدخول مجددًا.',
+  'Switch between Wi-Fi and mobile data.': 'بدّل بين الواي فاي وبيانات الجوال.',
+  'Test the connection': 'اختبر الاتصال',
+  '{link}. This opens the cloud in a new tab. If you see a short line of text starting with {code}, this browser can reach it, so try signing in again. If the tab keeps loading or shows an error, something on your network is blocking it.':
+    '{link}: يفتح السحابة في صفحة جديدة. إذا ظهر سطر قصير يبدأ بـ {code} فالمتصفح يصل إليها، فأعد محاولة تسجيل الدخول. وإذا استمر التحميل أو ظهر خطأ، فهناك ما يحجبها في شبكتك.',
+  "Couldn't connect to your inverter": 'تعذّر الاتصال بالإنفرتر',
+
+  // cloud errors
+  "The WatchPower cloud ({host}) didn't answer in time.": 'لم تستجب سحابة WatchPower ({host}) في الوقت المحدد.',
+  "Couldn't connect to the WatchPower cloud ({host}).": 'تعذّر الاتصال بسحابة WatchPower ({host}).',
+  'The WatchPower cloud returned an error (HTTP {s}).': 'أعادت سحابة WatchPower خطأً (HTTP {s}).',
+  'The WatchPower cloud sent an unreadable answer.': 'أرسلت سحابة WatchPower ردًا غير مفهوم.',
+  'No WatchPower account uses that username.': 'لا يوجد حساب WatchPower بهذا الاسم.',
+  "That password doesn't match this WatchPower account.": 'كلمة المرور غير صحيحة لهذا الحساب.',
+  'This WatchPower account is locked. Unlock it in the WatchPower app.': 'هذا الحساب مقفل. افتح قفله من تطبيق WatchPower.',
+  'WatchPower refused the sign-in ({d}).': 'رفضت WatchPower تسجيل الدخول ({d}).',
+  'No inverter is registered on this WatchPower account. Add it in the WatchPower app first.':
+    'لا يوجد إنفرتر مسجّل في حساب WatchPower هذا. أضفه من تطبيق WatchPower أولًا.',
+  'This inverter does not offer that setting.': 'هذا الإنفرتر لا يتيح هذا الإعداد.',
+  '"{v}" is not an allowed value for {name}.': '"{v}" ليست قيمة مسموحة لـ {name}.',
+};
+
+// ---------------------------------------------------------------- inverter names (normalised keys)
+const NAMES = {
+  // settings
+  'output source priority': 'أولوية مصدر الخرج',
+  'charger source priority': 'أولوية مصدر الشحن',
+  'max total charge current': 'أقصى تيار شحن إجمالي',
+  'max utility charge current': 'أقصى تيار شحن من الشبكة',
+  'battery type': 'نوع البطارية',
+  'bulk charging voltage': 'جهد الشحن الرئيسي (Bulk)',
+  'floating charging voltage': 'جهد الشحن العائم (Float)',
+  'low battery cut off voltage': 'جهد الفصل عند انخفاض البطارية',
+  'comeback utility mode voltage point sbu priority': 'جهد العودة إلى الشبكة (في وضع SBU)',
+  'comeback battery mode voltage point sbu priority': 'جهد العودة إلى البطارية (في وضع SBU)',
+  'comeback utility mode voltage point under sbu priority': 'جهد العودة إلى الشبكة (في وضع SBU)',
+  'comeback battery mode voltage point under sbu priority': 'جهد العودة إلى البطارية (في وضع SBU)',
+  'battery equalization': 'موازنة البطارية',
+  'battery equalization activated immediately': 'تشغيل موازنة البطارية فورًا',
+  'battery equalization interval': 'الفترة بين عمليات الموازنة',
+  'battery equalization voltage': 'جهد الموازنة',
+  'battery equalized time': 'مدة الموازنة',
+  'battery equalized timeout': 'المهلة القصوى للموازنة',
+  'ac input range': 'نطاق جهد الدخل',
+  'output voltage': 'جهد الخرج',
+  'output frequency': 'تردد الخرج',
+  'overload auto restart': 'إعادة التشغيل تلقائيًا بعد الحمل الزائد',
+  'transfer to bypass overload': 'التحويل إلى الشبكة عند الحمل الزائد',
+  'over temperature auto restart': 'إعادة التشغيل تلقائيًا بعد ارتفاع الحرارة',
+  'buzzer alarm': 'صوت التنبيه',
+  'beeps while primary source interrupt': 'تنبيه صوتي عند انقطاع المصدر الرئيسي',
+  'beeps while primary source interupt': 'تنبيه صوتي عند انقطاع المصدر الرئيسي',
+  'lcd backlight': 'إضاءة الشاشة',
+  'power saving mode': 'وضع توفير الطاقة',
+  'record fault code': 'تسجيل رموز الأعطال',
+  'restore defaults': 'استعادة إعدادات المصنع',
+  'return to the main lcd page': 'العودة التلقائية إلى الشاشة الرئيسية',
+  'auto return to default display screen': 'العودة التلقائية إلى الشاشة الرئيسية',
+  'clear all historical power generation': 'مسح سجل الإنتاج بالكامل',
+  'dual output': 'الخرج المزدوج',
+  'grid tie operation': 'التشغيل المرتبط بالشبكة',
+  'grid tie current': 'تيار الربط بالشبكة',
+  'led pattern light': 'إضاءة LED',
+  'system time': 'وقت النظام',
+  // readings
+  'working state': 'حالة التشغيل',
+  'operating mode': 'حالة التشغيل',
+  'ac input voltage': 'جهد الشبكة',
+  'grid voltage': 'جهد الشبكة',
+  'ac input frequency': 'تردد الشبكة',
+  'grid frequency': 'تردد الشبكة',
+  'pv input voltage': 'جهد الألواح',
+  'pv input current': 'تيار الألواح',
+  'pv input power': 'قدرة الألواح',
+  'pv1 input power': 'قدرة الألواح 1',
+  'pv2 input power': 'قدرة الألواح 2',
+  'battery voltage': 'جهد البطارية',
+  'battery capacity': 'نسبة شحن البطارية',
+  'battery charging current': 'تيار شحن البطارية',
+  'battery discharge current': 'تيار تفريغ البطارية',
+  'ac output voltage': 'جهد الخرج',
+  'ac output frequency': 'تردد الخرج',
+  'ac output apparent power': 'القدرة الظاهرية للخرج',
+  'output apparent power': 'القدرة الظاهرية للخرج',
+  'ac output active power': 'القدرة الفعلية للخرج',
+  'output active power': 'القدرة الفعلية للخرج',
+  'output load percent': 'نسبة الحمل',
+  'ac output load': 'نسبة الحمل',
+  'inverter heat sink temperature': 'حرارة المبدد الحراري',
+  'bus voltage': 'جهد الناقل (Bus)',
+  'battery status': 'حالة البطارية',
+  'pv status': 'حالة الألواح',
+  'mains status': 'حالة الشبكة',
+  'load status': 'حالة الحمل',
+  'machine type': 'نوع الجهاز',
+  'main cpu version': 'إصدار المعالج الرئيسي',
+  'secondary cpu version': 'إصدار المعالج الثانوي',
+  'rated battery voltage': 'الجهد الاسمي للبطارية',
+  'nominal output active power': 'القدرة الفعلية الاسمية',
+  'nonimal output active power': 'القدرة الفعلية الاسمية',
+  'nominal output apparent power': 'القدرة الظاهرية الاسمية',
+  'nonimal output apparent power': 'القدرة الظاهرية الاسمية',
+  'nominal ac voltage': 'الجهد الاسمي',
+  'nominal ac current': 'التيار الاسمي',
+  'nominal output voltage': 'جهد الخرج الاسمي',
+  'nominal output frequency': 'تردد الخرج الاسمي',
+  'nominal output current': 'تيار الخرج الاسمي',
+};
+
+// ---------------------------------------------------------------- inverter values
+const VALUES = {
+  enable: 'مفعّل',
+  enabled: 'مفعّل',
+  disable: 'معطّل',
+  disabled: 'معطّل',
+  prohibited: 'معطّل',
+  on: 'تشغيل',
+  off: 'إيقاف',
+  use: 'تفعيل',
+  utility: 'الشبكة أولًا',
+  'utility first': 'الشبكة أولًا',
+  solar: 'الطاقة الشمسية أولًا',
+  'solar first': 'الطاقة الشمسية أولًا',
+  sbu: 'SBU (الشمسية، البطارية، الشبكة)',
+  'sbu priority': 'SBU (الشمسية، البطارية، الشبكة)',
+  'solar priority': 'أولوية الطاقة الشمسية',
+  'solar and mains': 'الشمسية والشبكة',
+  'solar and utility': 'الشمسية والشبكة',
+  'solar only': 'الطاقة الشمسية فقط',
+  'only solar': 'الطاقة الشمسية فقط',
+  agm: 'AGM',
+  flooded: 'سائلة (Flooded)',
+  fld: 'سائلة (Flooded)',
+  user: 'مخصّصة (User)',
+  lithium: 'ليثيوم',
+  appliance: 'الأجهزة المنزلية (Appliance)',
+  ups: 'UPS',
+  'battery mode': 'وضع البطارية',
+  'line mode': 'وضع الشبكة',
+  standby: 'وضع الاستعداد',
+  'standby mode': 'وضع الاستعداد',
+  'power on': 'بدء التشغيل',
+  fault: 'عطل',
+  'fault mode': 'عطل',
+  'power saving': 'توفير الطاقة',
+  'pv charging': 'تشحن من الألواح',
+  'pv undervoltage': 'جهد الألواح منخفض',
+  charging: 'تشحن',
+  'charging batteries': 'تشحن',
+  discharging: 'تُفرَّغ',
+  idle: 'ساكنة',
+  'mains supplying load': 'الشبكة تغذي الحمل',
+  'mains discharge': 'الشبكة تغذي الحمل',
+  'mains normal': 'الشبكة طبيعية',
+  'mains lost': 'الشبكة مقطوعة',
+  'load on normal': 'الحمل يعمل (طبيعي)',
+  'restore now': 'استعادة الآن',
+  'clear now': 'مسح الآن',
+  'not read': 'لم تُقرأ',
+  'off grid hybrid inverter': 'إنفرتر هجين منفصل عن الشبكة',
+  'energy storage inverter': 'إنفرتر تخزين طاقة',
+};
+
+return { getLang, isRTL, locale, setLang, t, tn, tv, durationText };
+})();
+
 __m['cloud.js'] = (() => {
 // Talks to the WatchPower (ShineMonitor / Eybond) cloud straight from the browser.
 // The cloud allows cross-origin requests (Access-Control-Allow-Origin: *).
@@ -695,6 +1292,7 @@ __m['cloud.js'] = (() => {
 // Only sha1(password) is ever needed, so that is all this app keeps.
 
 const { sha1 } = __m['sha1.js'];
+const { t } = __m['i18n.js'];
 
 const DEFAULT_API = 'https://android.shinemonitor.com/public/';
 
@@ -762,19 +1360,19 @@ class CloudClient {
     } catch (err) {
       throw new CloudError(
         err.name === 'AbortError'
-          ? `The WatchPower cloud (${host}) didn't answer in time.`
-          : `Couldn't connect to the WatchPower cloud (${host}).`,
+          ? t("The WatchPower cloud ({host}) didn't answer in time.", { host })
+          : t("Couldn't connect to the WatchPower cloud ({host}).", { host }),
         undefined,
         'network',
       );
     } finally {
       clearTimeout(timer);
     }
-    if (!res.ok) throw new CloudError(`The WatchPower cloud returned an error (HTTP ${res.status}).`, res.status, 'network');
+    if (!res.ok) throw new CloudError(t('The WatchPower cloud returned an error (HTTP {s}).', { s: res.status }), res.status, 'network');
     try {
       return await res.json();
     } catch {
-      throw new CloudError('The WatchPower cloud sent an unreadable answer.', undefined, 'network');
+      throw new CloudError(t('The WatchPower cloud sent an unreadable answer.'), undefined, 'network');
     }
   }
 
@@ -789,12 +1387,12 @@ class CloudClient {
       if (data.err !== 0 || !data.dat?.token) {
         const msg =
           data.err === 0x0105
-            ? 'No WatchPower account uses that username.'
+            ? t('No WatchPower account uses that username.')
             : data.err === 0x0010
-              ? "That password doesn't match this WatchPower account."
+              ? t("That password doesn't match this WatchPower account.")
               : data.err === 0x0019
-                ? 'This WatchPower account is locked. Unlock it in the WatchPower app.'
-                : `WatchPower refused the sign-in (${data.desc || data.err}).`;
+                ? t('This WatchPower account is locked. Unlock it in the WatchPower app.')
+                : t('WatchPower refused the sign-in ({d}).', { d: data.desc || data.err });
         throw new CloudError(msg, data.err, 'auth');
       }
       this.session = {
@@ -1062,6 +1660,11 @@ return { extractMetrics, buildLive, buildDay };
 })();
 
 __m['format.js'] = (() => {
+const { durationText, t, locale, isRTL } = __m['i18n.js'];
+
+/** Keep a number and its unit together, left to right, inside Arabic text. */
+const bidi = (s) => (isRTL() && s && s !== '–' ? `\u2066${s}\u2069` : s);
+
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // 'W' shows every power in whole watts (3,780 W); 'kW' switches to kilowatts above 1000 W.
@@ -1077,27 +1680,19 @@ function power(w, { signed = false } = {}) {
 }
 const powerText = (w, o) => {
   const p = power(w, o);
-  return p.u ? `${p.v} ${p.u}` : p.v;
+  return p.u ? bidi(`${p.v} ${p.u}`) : p.v;
 };
 const fixed = (v, d = 1) => (isNum(v) ? v.toFixed(d) : '–');
 const kwh = (v) => (isNum(v) ? (v >= 100 ? v.toFixed(0) : v.toFixed(1)) : '–');
 
-function duration(hours) {
-  if (!isNum(hours) || hours < 0) return null;
-  if (hours > 48) return `${Math.round(hours / 24)} days`;
-  const total = Math.round(hours * 60);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0) return `${m} min`;
-  return m ? `${h} h ${m} min` : `${h} h`;
-}
+/** Length of time in the current language. `gen`: Arabic genitive, for use after a preposition. */
+const duration = (hours, opts) => durationText(hours, opts);
 
 function ago(date) {
   const s = Math.max(0, (Date.now() - date.getTime()) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (s < 60) return t('just now');
+  if (s < 86400) return t('{d} ago', { d: durationText(s / 3600, { gen: true }) });
+  return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 }
 
 const parseLocal = (s) => (s ? new Date(String(s).replace(' ', 'T')) : null);
@@ -1121,7 +1716,7 @@ function integrate(points, key) {
   return wh / 1000;
 }
 
-return { isNum, setPowerUnits, power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, hm, esc, integrate };
+return { bidi, isNum, setPowerUnits, power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, hm, esc, integrate };
 })();
 
 __m['demo.js'] = (() => {
@@ -1438,6 +2033,7 @@ __m['api.js'] = (() => {
 const { CloudClient, CloudError, DEFAULT_API, hashPassword, testUrl } = __m['cloud.js'];
 const { buildLive, buildDay } = __m['normalize.js'];
 const { DemoApi } = __m['demo.js'];
+const { t } = __m['i18n.js'];
 
 
 
@@ -1522,7 +2118,7 @@ class CloudApi {
   }
   async _device(sn) {
     const list = await this.devices();
-    if (!list.length) throw new CloudError('No inverter is registered on this WatchPower account. Add it in the WatchPower app first.');
+    if (!list.length) throw new CloudError(t('No inverter is registered on this WatchPower account. Add it in the WatchPower app first.'));
     return list.find((d) => d.sn === sn) || list[0];
   }
   async live(sn) {
@@ -1550,9 +2146,9 @@ class CloudApi {
     const dev = await this._device(sn);
     const { fields } = await this.settings(sn);
     const field = fields.find((f) => f.id === id);
-    if (!field) throw new CloudError('This inverter does not offer that setting.');
+    if (!field) throw new CloudError(t('This inverter does not offer that setting.'));
     if (field.options && !field.options.some((o) => o.key === String(val))) {
-      throw new CloudError(`"${val}" is not an allowed value for ${field.name}.`);
+      throw new CloudError(t('"{v}" is not an allowed value for {name}.', { v: val, name: field.name }));
     }
     await this.client.setControl(dev, id, String(val));
     this.cache.delete(`live:${dev.sn}`);
@@ -1610,6 +2206,7 @@ __m['chart.js'] = (() => {
 //   All charts in a group share the zoom. Touch: drag sideways (vertical swipes still scroll).
 // - Series can be hidden; the y-axis then rescales to what is left.
 const { esc, parseLocal, isNum, powerText } = __m['format.js'];
+const { t, isRTL } = __m['i18n.js'];
 
 const NS = 'http://www.w3.org/2000/svg';
 const bus = new EventTarget();
@@ -1680,7 +2277,7 @@ function lineChart(host, opts) {
   tip.hidden = true;
   const svg = el('svg', { role: 'img' });
   host.append(svg, tip);
-  svg.setAttribute('aria-label', `${opts.series.map((s) => s.label).join(', ')} across ${opts.date}`);
+  svg.setAttribute('aria-label', t('{series} on {date}', { series: opts.series.map((s) => s.label).join(isRTL() ? '، ' : ', '), date: opts.date }));
 
   const dayStart = parseLocal(`${opts.date}T00:00:00`).getTime();
   const DAY = 24 * 3600 * 1000;
@@ -1775,7 +2372,7 @@ function lineChart(host, opts) {
     }
     if (!any) {
       el('text', { class: 'tick', x: m.l + iw / 2, y: m.t + ih / 2, 'text-anchor': 'middle' }, svg).textContent =
-        series.length ? 'No readings in this time range' : 'All lines are hidden';
+        series.length ? t('No readings in this time range') : t('All lines are hidden');
     }
 
     // Hover + selection layer
@@ -1995,7 +2592,8 @@ __m['app.js'] = (() => {
 const { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } = __m['api.js'];
 const { lineChart, getZoom, setZoom, onZoom, redrawCharts, formatDayFraction } = __m['chart.js'];
 const { gridTimeline, gridStreak, GRID_ON_VOLTS } = __m['grid.js'];
-const { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits } = __m['format.js'];
+const { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi } = __m['format.js'];
+const { t, tn, tv, setLang, getLang, isRTL, locale } = __m['i18n.js'];
 
 // ---------------------------------------------------------------- state
 const store = {
@@ -2031,6 +2629,7 @@ const state = {
 };
 let view = null; // { name, update?, destroy? }
 setPowerUnits(state.prefs.powerUnits);
+setLang(state.prefs.lang);
 const STALE_MS = 20 * 60_000; // ~4 missed uploads
 
 // The cloud's timestamps carry no reliable timezone (the datalogger's clock can be hours
@@ -2066,7 +2665,7 @@ function deviceToday() {
 let pollTimer = null;
 
 function loadPrefs() {
-  const d = { batteryKwh: null, refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [] };
+  const d = { batteryKwh: null, refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [], lang: /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' };
   try {
     return { ...d, ...JSON.parse(store.get('wpc.prefs') || '{}') };
   } catch {
@@ -2095,6 +2694,8 @@ const ICON = {
   next: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.5 4.5L13 10l-5.5 5.5"/></svg>',
   download: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3v10M6 9l4 4 4-4M4 16h12"/></svg>',
   refresh: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.5h-3.5"/></svg>',
+  moon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.3A6.8 6.8 0 0 1 7.7 3.5a6.8 6.8 0 1 0 8.8 8.8z"/></svg>',
+  sun: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M4.2 15.8l1.4-1.4M14.4 5.6l1.4-1.4"/></svg>',
 };
 
 // ---------------------------------------------------------------- boot
@@ -2102,6 +2703,10 @@ init();
 
 async function init() {
   applyTheme();
+  applyStaticText();
+  $('#themeBtn').addEventListener('click', toggleTheme);
+  $('#langBtn').addEventListener('click', () => switchLang(getLang() === 'ar' ? 'en' : 'ar'));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', syncTopButtons);
   window.addEventListener('hashchange', () => state.api && route());
   $('#freshness').addEventListener('click', () => refresh(true));
   document.addEventListener('visibilitychange', () => {
@@ -2116,11 +2721,11 @@ async function init() {
 async function start() {
   document.querySelector('.tabs').hidden = false;
   $('#freshness').hidden = false;
-  main.innerHTML = `<section class="panel hero"><div class="hero-state"><p class="hero-headline"><span class="skeleton">Connecting to your inverter</span></p></div></section>`;
+  main.innerHTML = `<section class="panel hero"><div class="hero-state"><p class="hero-headline"><span class="skeleton">${t('Connecting to your inverter')}</span></p></div></section>`;
   try {
     state.devices = await state.api.devices();
   } catch (err) {
-    if (err.kind === 'auth') return signOut({ message: `${err.message} Sign in again.`, keepUsername: true });
+    if (err.kind === 'auth') return signOut({ message: t('{msg} Sign in again.', { msg: err.message }), keepUsername: true });
     showFatal(err);
     return;
   }
@@ -2163,7 +2768,7 @@ async function refresh(manual = false) {
   } catch (err) {
     if (err.kind === 'auth') {
       state.loading = false;
-      return signOut({ message: `${err.message} Sign in again.`, keepUsername: true });
+      return signOut({ message: t('{msg} Sign in again.', { msg: err.message }), keepUsername: true });
     }
     state.liveError = err;
     if (manual) toast(err.message, 'bad');
@@ -2182,48 +2787,51 @@ function setFreshness() {
   const text = $('#freshnessText');
   if (state.loading && !state.live) {
     btn.dataset.state = 'busy';
-    text.textContent = 'Loading';
+    text.textContent = t('Loading');
     return;
   }
   if (state.liveError && !state.live) {
     btn.dataset.state = 'error';
-    text.textContent = 'Offline';
+    text.textContent = t('Offline');
     return;
   }
   const at = state.seenAt ? new Date(state.seenAt) : null;
   const stale = at && Date.now() - at.getTime() > STALE_MS;
   btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : 'ok';
-  text.textContent = at ? `Updated ${ago(at)}` : 'Live';
+  text.textContent = at ? t('Updated {ago}', { ago: ago(at) }) : t('Live');
   const clock = parseLocal(state.live?.time);
   btn.title = at
-    ? `New readings arrived ${at.toLocaleTimeString()}.${clock ? ` Inverter clock: ${clock.toLocaleString()}.` : ''} Click to refresh.`
-    : 'Refresh now';
+    ? [t('New readings arrived at {time}.', { time: at.toLocaleTimeString(locale()) }), clock ? t('Inverter clock: {clock}.', { clock: clock.toLocaleString(locale()) }) : '', t('Click to refresh.')].filter(Boolean).join(' ')
+    : t('Refresh now');
 }
 setInterval(setFreshness, 30_000);
 
 function renderChrome() {
   const dev = state.live?.device || state.devices.find((d) => d.sn === state.sn);
   if (dev) {
-    $('#deviceName').textContent = dev.alias || 'Inverter';
-    $('#deviceSub').textContent = state.api.mode === 'demo' ? 'Demo data' : dev.plant || `Serial ${dev.sn}`;
+    $('#deviceName').textContent = state.api.mode === 'demo' ? t('Home inverter (demo)') : dev.alias || t('Inverter');
+    $('#deviceSub').textContent = state.api.mode === 'demo' ? t('Demo data') : dev.plant || t('Serial {sn}', { sn: dev.sn });
   }
   const notes = [];
   const m = state.live?.metrics;
   if (state.api.mode === 'demo') {
-    notes.push(`<div><span>You're exploring with simulated data.</span><button class="btn" type="button" data-signin>Sign in to your inverter</button></div>`);
+    notes.push(`<div><span>${t("You're exploring with simulated data.")}</span><button class="btn" type="button" data-signin>${t('Sign in to your inverter')}</button></div>`);
   }
   if (state.liveError) {
-    const tip = state.liveError.kind === 'network' ? ' If you use a VPN, try turning it off.' : '';
-    notes.push(`<div class="bad">${ICON.alert}<span>Couldn't load new data: ${esc(state.liveError.message)}${tip}</span><button class="btn ghost" type="button" data-retry>Try again</button></div>`);
+    const tip = state.liveError.kind === 'network' ? ` ${t('If you use a VPN, try turning it off.')}` : '';
+    notes.push(`<div class="bad">${ICON.alert}<span>${esc(t("Couldn't load new data: {msg}", { msg: state.liveError.message }))}${esc(tip)}</span><button class="btn ghost" type="button" data-retry>${t('Try again')}</button></div>`);
   }
   if (state.seenAt && Date.now() - state.seenAt > STALE_MS) {
-    notes.push(`<div class="warn">${ICON.alert}<span>No new readings for ${duration((Date.now() - state.seenAt) / 3600_000)}. The datalogger normally sends one every 5 minutes, so check its power and Wi-Fi.</span></div>`);
+    notes.push(`<div class="warn">${ICON.alert}<span>${t('No new readings for {d}. The datalogger normally sends one every 5 minutes, so check its power and Wi-Fi.', { d: duration((Date.now() - state.seenAt) / 3600_000, { gen: true }) })}</span></div>`);
   }
   if (m && isNum(m.gridVoltage) && m.gridVoltage < 90) {
     const rt = runtime(m);
     const st = todayGrid()?.streak;
-    const out = st && !st.up ? ` for ${st.beforeYesterday ? 'more than ' : ''}${hoursText(st.hours)} (since ${clockText(st.since)})` : '';
-    notes.push(`<div class="bad">${ICON.alert}<span><strong>Grid power has been out${out}.</strong> The house is running on ${m.pvPower > TH ? 'solar and battery' : 'battery'}${rt?.left ? `, about ${rt.left} left at this load` : ''}.</span></div>`);
+    const head = st && !st.up
+      ? t(st.beforeYesterday ? 'Grid power has been out for more than {d} (since {time}).' : 'Grid power has been out for {d} (since {time}).', { d: hoursText(st.hours, true), time: clockText(st.since) })
+      : t('Grid power is out.');
+    const body = t(m.pvPower > TH ? 'The house is running on solar and battery' : 'The house is running on battery') + (rt?.left ? t(', about {d} left at this load', { d: rt.leftGen }) : '') + (isRTL() ? '.' : '.');
+    notes.push(`<div class="bad">${ICON.alert}<span><strong>${esc(head)}</strong> ${esc(body)}</span></div>`);
   }
   const banner = $('#banner');
   banner.innerHTML = notes.join('');
@@ -2233,10 +2841,58 @@ function renderChrome() {
 }
 
 function applyTheme() {
-  const t = state.prefs.theme;
-  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  const th = state.prefs.theme;
+  if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th;
   else delete document.documentElement.dataset.theme;
-  store.set('wpc.theme', t);
+  store.set('wpc.theme', th);
+  syncTopButtons();
+}
+function effectiveTheme() {
+  if (state.prefs.theme === 'light' || state.prefs.theme === 'dark') return state.prefs.theme;
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function toggleTheme() {
+  state.prefs.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
+  savePrefs();
+  applyTheme();
+  main.querySelectorAll('[data-theme-opt]').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.themeOpt === state.prefs.theme)));
+}
+
+function syncTopButtons() {
+  const tb = $('#themeBtn'), lb = $('#langBtn');
+  if (!tb || !lb) return;
+  const dark = effectiveTheme() === 'dark';
+  tb.innerHTML = dark ? ICON.sun : ICON.moon;
+  tb.setAttribute('aria-label', t(dark ? 'Switch to light mode' : 'Switch to dark mode'));
+  tb.title = tb.getAttribute('aria-label');
+  // The language button names the other language, in that language.
+  const ar = getLang() === 'ar';
+  lb.textContent = ar ? 'EN' : 'ع';
+  lb.lang = ar ? 'en' : 'ar';
+  lb.setAttribute('aria-label', ar ? 'English' : 'العربية');
+  lb.title = lb.getAttribute('aria-label');
+}
+
+/** Text that lives in index.html. */
+function applyStaticText() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  syncTopButtons();
+}
+
+function switchLang(l) {
+  state.prefs.lang = l;
+  savePrefs();
+  setLang(l);
+  applyStaticText();
+  if (!state.api) {
+    const username = $('#l-user')?.value || '';
+    return renderLogin({ username });
+  }
+  setFreshness();
+  renderChrome();
+  route();
 }
 
 // ---------------------------------------------------------------- router
@@ -2254,7 +2910,7 @@ function route() {
     else a.removeAttribute('aria-current');
   });
   view = { overview: Overview, history: History, controls: Controls, device: Device }[name](params);
-  document.title = `${{ overview: 'Overview', history: 'History', controls: 'Controls', device: 'Device' }[name]} | Inverter Console`;
+  document.title = `${t({ overview: 'Overview', history: 'History', controls: 'Controls', device: 'Device' }[name])} | ${t('Inverter Console')}`;
   if (!route.first) main.focus({ preventScroll: true });
   route.first = false;
   window.scrollTo(0, 0);
@@ -2266,8 +2922,14 @@ function runtime(m) {
   const kwhCap = Number(state.prefs.batteryKwh);
   if (!kwhCap || !isNum(m.batterySoc) || !isNum(m.batteryPower)) return null;
   const usable = (soc) => (kwhCap * 1000 * Math.max(0, soc)) / 100;
-  if (m.batteryPower < -TH) return { left: duration(usable(m.batterySoc - 10) / -m.batteryPower) };
-  if (m.batteryPower > TH && m.batterySoc < 99) return { full: duration(usable(100 - m.batterySoc) / m.batteryPower) };
+  if (m.batteryPower < -TH) {
+    const h = usable(m.batterySoc - 10) / -m.batteryPower;
+    return { left: duration(h), leftGen: duration(h, { gen: true }) };
+  }
+  if (m.batteryPower > TH && m.batterySoc < 99) {
+    const h = usable(100 - m.batterySoc) / m.batteryPower;
+    return { full: duration(h), fullGen: duration(h, { gen: true }) };
+  }
   return null;
 }
 
@@ -2282,15 +2944,15 @@ function describe(m) {
   else if (bp < -TH) head = 'Running on battery';
   else head = 'Standing by';
 
-  const parts = [`The house is using ${powerText(load)}.`];
-  const soc = isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}%` : null;
+  const parts = [t('The house is using {p}.', { p: powerText(load) })];
+  const soc = isNum(m.batterySoc) ? bidi(`${Math.round(m.batterySoc)}%`) : null;
   const rt = runtime(m);
   if (soc) {
-    if (bp > TH) parts.push(`Battery is at ${soc}, charging at ${powerText(bp)}${rt?.full ? ` (full in about ${rt.full})` : ''}.`);
-    else if (bp < -TH) parts.push(`Battery is at ${soc}${rt?.left ? `, about ${rt.left} left at this rate` : ''}.`);
-    else parts.push(`Battery is at ${soc}, resting.`);
+    if (bp > TH) parts.push(rt?.full ? t('Battery is at {soc}, charging at {p} (full in about {d}).', { soc, p: powerText(bp), d: rt.fullGen }) : t('Battery is at {soc}, charging at {p}.', { soc, p: powerText(bp) }));
+    else if (bp < -TH) parts.push(rt?.left ? t('Battery is at {soc}, about {d} left at this rate.', { soc, d: rt.leftGen }) : t('Battery is at {soc}.', { soc }));
+    else parts.push(t('Battery is at {soc}, resting.', { soc }));
   }
-  return { head, sub: parts.join(' ') };
+  return { head: t(head), sub: parts.join(' ') };
 }
 
 // Asks the inverter for its output priority once, for dataloggers that don't report it.
@@ -2314,8 +2976,10 @@ async function loadOutputPriority() {
 
 function prettyMode(s) {
   if (!s) return '–';
-  const t = String(s).trim().toLowerCase();
-  return t.charAt(0).toUpperCase() + t.slice(1);
+  const translated = tv(String(s).trim());
+  if (translated !== String(s).trim()) return translated;
+  const low = String(s).trim().toLowerCase();
+  return low.charAt(0).toUpperCase() + low.slice(1);
 }
 
 function wireState(w) {
@@ -2335,17 +2999,19 @@ function emptyHTML(title, body, action = '') {
 }
 
 // ---------------------------------------------------------------- power chart pieces
-const POWER_SERIES = [
+const SERIES_DEFS = [
   { key: 'pv', label: 'Solar', color: C.solar, area: true, areaFill: 'var(--solar-wash)' },
   { key: 'load', label: 'Home', color: C.load },
   { key: 'grid', label: 'Grid', color: C.grid, dash: true },
   { key: 'bp', label: 'Battery', color: C.battery, note: '+ charging, − discharging' },
 ];
+/** The power chart's series, with labels in the current language. */
+const powerSeries = () => SERIES_DEFS.map((s) => ({ ...s, label: t(s.label), note: s.note && t(s.note) }));
 const isHidden = (key) => (state.prefs.hiddenSeries || []).includes(key);
 
 function legendHTML() {
-  return `<div class="legend toggles" role="group" aria-label="Lines shown on the chart">${POWER_SERIES.map(
-    (s) => `<button type="button" class="legend-item" data-series="${s.key}" aria-pressed="${!isHidden(s.key)}" title="${s.note ? `${s.label}: ${s.note}. ` : ''}Show or hide this line">
+  return `<div class="legend toggles" role="group" aria-label="${t('Lines shown on the chart')}">${powerSeries().map(
+    (s) => `<button type="button" class="legend-item" data-series="${s.key}" aria-pressed="${!isHidden(s.key)}" title="${esc(`${s.note ? `${s.label}: ${s.note}. ` : ''}${t('Show or hide this line')}`)}">
       <i class="swatch${s.dash ? ' dashed' : ''}" style="--c:${s.color}"></i>${s.label}${s.note ? `<small>${s.note}</small>` : ''}</button>`,
   ).join('')}</div>`;
 }
@@ -2356,7 +3022,7 @@ function wireLegend(root) {
       const hidden = new Set(state.prefs.hiddenSeries || []);
       if (hidden.has(key)) hidden.delete(key);
       else {
-        if (POWER_SERIES.filter((s) => !hidden.has(s.key)).length <= 1) return toast('Keep at least one line on the chart.');
+        if (SERIES_DEFS.filter((s) => !hidden.has(s.key)).length <= 1) return toast(t('Keep at least one line on the chart.'));
         hidden.add(key);
       }
       state.prefs.hiddenSeries = [...hidden];
@@ -2377,7 +3043,7 @@ const RANGES = [
 ];
 function zoomBarHTML(group) {
   return `<div class="zoombar" data-group="${group}">
-    <div class="zoom-chips" role="group" aria-label="Time range">${RANGES.map((r) => `<button type="button" class="chip" data-range="${r.id}" aria-pressed="false">${r.label}</button>`).join('')}</div>
+    <div class="zoom-chips" role="group" aria-label="${t('Time range')}">${RANGES.map((r) => `<button type="button" class="chip" data-range="${r.id}" aria-pressed="false">${t(r.label)}</button>`).join('')}</div>
     <span class="zoom-note" aria-live="polite"></span>
   </div>`;
 }
@@ -2399,8 +3065,8 @@ function wireZoomBar(root, group, lastF) {
       c.setAttribute('aria-pressed', String(Math.abs(a - z.from) < 1e-6 && Math.abs(b - z.to) < 1e-6));
     });
     bar.querySelector('.zoom-note').innerHTML = whole
-      ? 'Drag across a chart to zoom in'
-      : `Showing ${formatDayFraction(z.from)}–${formatDayFraction(z.to)} <button type="button" class="linkbtn" data-reset>Show whole day</button>`;
+      ? t('Drag across a chart to zoom in')
+      : `${t('Showing {from}–{to}', { from: formatDayFraction(z.from), to: formatDayFraction(z.to) })} <button type="button" class="linkbtn" data-reset>${t('Show whole day')}</button>`;
     bar.querySelector('[data-reset]')?.addEventListener('click', () => setZoom(group, null));
   };
   bar.querySelectorAll('.chip').forEach((c) => {
@@ -2465,53 +3131,54 @@ function todayGrid() {
   }
   return { tl, streak, nowF, date };
 }
-const clockText = (f) => (f < 0 ? `yesterday ${formatDayFraction(f + 1)}` : formatDayFraction(f));
-const hoursText = (h) => (h < 1 / 60 ? 'under a minute' : duration(h));
+const clockText = (f) => (f < 0 ? t('yesterday {time}', { time: formatDayFraction(f + 1) }) : formatDayFraction(f));
+const sinceText = (f) => (f < 0 ? t('since yesterday at {time}', { time: formatDayFraction(f + 1) }) : t('since {time}', { time: formatDayFraction(f) }));
+const hoursText = (h, gen = false) => (h < 1 / 60 ? (getLang() === 'ar' ? 'أقل من دقيقة' : 'under a minute') : duration(h, { gen }));
 
 function gridPanelHTML(g, { isToday, zoomGroup }) {
   if (!g || !g.tl.available) {
-    return `<p class="muted">This datalogger doesn't record grid voltage in its history, so outages can't be tracked${isToday ? ' yet' : ' for this day'}.</p>`;
+    return `<p class="muted">${t(isToday ? "This datalogger doesn't record grid voltage in its history, so outages can't be tracked yet." : "This datalogger doesn't record grid voltage in its history, so outages can't be tracked for this day.")}</p>`;
   }
   const { tl, streak, nowF } = g;
   const stateHTML = streak
     ? `<div class="grid-state ${streak.up ? 'on' : 'off'}">
         <span class="grid-dot" aria-hidden="true"></span>
-        <div><strong>${streak.up ? 'Grid is on' : 'Grid is out'}</strong>
-        <span class="grid-for">${streak.beforeYesterday ? 'for more than ' : 'for '}${hoursText(streak.hours)}</span>
-        <span class="grid-since">${streak.beforeYesterday ? 'since before yesterday' : `since ${clockText(streak.since)}`}</span></div>
+        <div><strong>${t(streak.up ? 'Grid is on' : 'Grid is out')}</strong>
+        <span class="grid-for">${t(streak.beforeYesterday ? 'for more than {d}' : 'for {d}', { d: hoursText(streak.hours, true) })}</span>
+        <span class="grid-since">${streak.beforeYesterday ? t('since before yesterday') : sinceText(streak.since)}</span></div>
       </div>`
     : '';
   const stat = (label, value, cls = '') => `<div class="grid-stat ${cls}"><span>${label}</span><strong>${value}</strong></div>`;
   const seg = (s) => {
-    const label = s.up === null ? 'No data' : s.up ? 'Grid on' : 'Grid out';
-    return `<span class="tl-seg ${s.up === null ? 'unknown' : s.up ? 'on' : 'off'}" style="left:${(s.from * 100).toFixed(3)}%;width:${((s.to - s.from) * 100).toFixed(3)}%" title="${label} ${formatDayFraction(s.from)}–${formatDayFraction(s.to)} (${hoursText((s.to - s.from) * 24)})"></span>`;
+    const label = t(s.up === null ? 'No data' : s.up ? 'Grid on' : 'Grid out');
+    return `<span class="tl-seg ${s.up === null ? 'unknown' : s.up ? 'on' : 'off'}" style="left:${(s.from * 100).toFixed(3)}%;width:${((s.to - s.from) * 100).toFixed(3)}%" title="${esc(`${label} ${formatDayFraction(s.from)}–${formatDayFraction(s.to)} (${hoursText((s.to - s.from) * 24)})`)}"></span>`;
   };
   const outageRows = tl.outages.length
     ? tl.outages
         .map((o) => {
           const h = (o.to - o.from) * 24;
-          return `<li><span class="when num">${formatDayFraction(o.from)} – ${o.ongoing ? 'now' : formatDayFraction(o.to)}</span>
-            <span class="dur num">${hoursText(h)}${o.ongoing ? ' so far' : ''}</span>
-            <button type="button" class="linkbtn" data-zoom-outage="${o.from},${o.to}">Show on chart</button></li>`;
+          return `<li><span class="when num" dir="ltr">${formatDayFraction(o.from)} – ${o.ongoing ? t('now') : formatDayFraction(o.to)}</span>
+            <span class="dur num">${o.ongoing ? t('{d} so far', { d: hoursText(h) }) : hoursText(h)}</span>
+            <button type="button" class="linkbtn" data-zoom-outage="${o.from},${o.to}">${t('Show on chart')}</button></li>`;
         })
         .join('')
-    : `<li class="none">No outages ${isToday ? 'so far today' : 'this day'}.</li>`;
+    : `<li class="none">${t(isToday ? 'No outages so far today.' : 'No outages this day.')}</li>`;
   return `
     <div class="grid-top">
       ${stateHTML}
       <div class="grid-stats">
-        ${stat(isToday ? 'On today' : 'On', duration(tl.on) || '0 min')}
-        ${stat(isToday ? 'Out today' : 'Out', duration(tl.off) || '0 min', tl.off > 0 ? 'bad' : '')}
-        ${stat('Outages', String(tl.outages.length))}
-        ${tl.unknown >= 0.25 ? stat('No data', duration(tl.unknown)) : ''}
+        ${stat(t(isToday ? 'On today' : 'On|total'), duration(tl.on))}
+        ${stat(t(isToday ? 'Out today' : 'Out|total'), duration(tl.off), tl.off > 0 ? 'bad' : '')}
+        ${stat(t('Outages|count'), String(tl.outages.length))}
+        ${tl.unknown >= 0.25 ? stat(t('No data'), duration(tl.unknown)) : ''}
       </div>
     </div>
-    <div class="timeline" role="img" aria-label="Grid on ${duration(tl.on) || '0 min'}, out ${duration(tl.off) || '0 min'}, ${tl.outages.length} outages">
+    <div class="timeline" role="img" aria-label="${esc(t('Grid on {on}, out {off}, {n} outages', { on: duration(tl.on), off: duration(tl.off), n: tl.outages.length }))}">
       <div class="tl-track">${tl.segs.map(seg).join('')}${isToday && nowF < 1 ? `<span class="tl-now" style="left:${(nowF * 100).toFixed(3)}%"></span>` : ''}</div>
       <div class="tl-axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
     </div>
-    <div class="tl-legend" aria-hidden="true"><span><i class="tl-key on"></i>On</span><span><i class="tl-key off"></i>Out</span><span><i class="tl-key unknown"></i>No data</span></div>
-    <h3 class="outage-title">Outages</h3>
+    <div class="tl-legend" aria-hidden="true"><span><i class="tl-key on"></i>${t('On|legend')}</span><span><i class="tl-key off"></i>${t('Out|legend')}</span><span><i class="tl-key unknown"></i>${t('No data')}</span></div>
+    <h3 class="outage-title">${t('Outages|heading')}</h3>
     <ul class="outages">${outageRows}</ul>`;
 }
 function wireGridPanel(root, zoomGroup) {
@@ -2531,45 +3198,45 @@ function Overview() {
   <div class="stack">
     <section class="panel hero" aria-labelledby="headline">
       <div class="hero-state">
-        <h1 class="hero-headline" id="headline"><span class="skeleton">Reading the inverter</span></h1>
+        <h1 class="hero-headline" id="headline"><span class="skeleton">${t('Reading the inverter')}</span></h1>
         <p class="hero-sub" id="subline">&nbsp;</p>
         <div class="readouts">
-          <div class="readout"><span class="readout-label"><i class="swatch" style="--c:${C.battery}"></i>Battery</span><span class="readout-value" id="r-soc">–</span><span class="readout-note" id="r-time"></span></div>
-          <div class="readout"><span class="readout-label">Power source order</span><span class="readout-text" id="r-order">–</span></div>
+          <div class="readout"><span class="readout-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery')}</span><span class="readout-value" id="r-soc">–</span><span class="readout-note" id="r-time"></span></div>
+          <div class="readout"><span class="readout-label">${t('Power source order')}</span><span class="readout-text" id="r-order">–</span></div>
         </div>
       </div>
-      <div class="flow" id="flow" aria-label="Where power is flowing right now" role="group">
-        ${node('solar', 'Solar')}
+      <div class="flow" id="flow" aria-label="${t('Where power is flowing right now')}" role="group">
+        ${node('solar', t('Solar'))}
         ${wire('solar', 'v')}
-        ${node('grid', 'Grid')}
+        ${node('grid', t('Grid'))}
         ${wire('grid', 'h')}
-        <div class="node inverter" id="n-inverter"><span class="node-icon">${ICON.inverter}</span><span class="node-name">Inverter</span><span class="node-value" id="v-inverter">–</span></div>
+        <div class="node inverter" id="n-inverter"><span class="node-icon">${ICON.inverter}</span><span class="node-name">${t('Inverter')}</span><span class="node-value" id="v-inverter">–</span></div>
         ${wire('load', 'h')}
-        ${node('load', 'Home')}
+        ${node('load', t('Home'))}
         ${wire('battery', 'v')}
-        ${node('battery', 'Battery', '<div class="battery-bar" aria-hidden="true"><span id="bbar" style="width:0%"></span></div>')}
+        ${node('battery', t('Battery'), '<div class="battery-bar" aria-hidden="true"><span id="bbar" style="width:0%"></span></div>')}
       </div>
     </section>
 
-    <section class="panel today" aria-label="Today so far" id="today"></section>
+    <section class="panel today" aria-label="${t('Today so far')}" id="today"></section>
 
     <section class="panel" aria-labelledby="pt-title">
       <div class="panel-head">
-        <h2 id="pt-title">Power today</h2>
+        <h2 id="pt-title">${t('Power today')}</h2>
         ${legendHTML()}
       </div>
       ${zoomBarHTML('today')}
       <div id="c-power"></div>
-      <div class="chart-sub"><h3>Battery level</h3><div id="c-soc"></div></div>
+      <div class="chart-sub"><h3>${t('Battery level')}</h3><div id="c-soc"></div></div>
     </section>
 
     <section class="panel" aria-labelledby="g-title">
-      <div class="panel-head"><h2 id="g-title">Grid</h2><p>Times use the inverter's clock</p></div>
+      <div class="panel-head"><h2 id="g-title">${t('Grid power')}</h2><p>${t("Times use the inverter's clock")}</p></div>
       <div id="g-body"><div class="skeleton" style="height:120px"></div></div>
     </section>
 
     <section class="panel" aria-labelledby="rd-title">
-      <div class="panel-head"><h2 id="rd-title">Live readings</h2><a class="btn ghost" href="#device">All readings</a></div>
+      <div class="panel-head"><h2 id="rd-title">${t('Live readings')}</h2><a class="btn ghost" href="#device">${t('All readings')}</a></div>
       <div class="readings" id="readings"></div>
     </section>
   </div>`;
@@ -2592,7 +3259,7 @@ function Overview() {
   function update() {
     const live = state.live;
     if (!live) {
-      if (state.liveError) $('#headline').textContent = "Can't reach the inverter right now";
+      if (state.liveError) $('#headline').textContent = t("Can't reach the inverter right now");
       return;
     }
     const m = live.metrics;
@@ -2602,12 +3269,12 @@ function Overview() {
     const rt = runtime(m);
     $('#r-soc').innerHTML = isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}<small>%</small>` : '–';
     $('#r-time').innerHTML = rt?.left
-      ? `Lasts about ${esc(rt.left)}`
+      ? esc(t('Lasts about {d}', { d: rt.leftGen }))
       : rt?.full
-        ? `Full in about ${esc(rt.full)}`
+        ? esc(t('Full in about {d}', { d: rt.fullGen }))
         : state.prefs.batteryKwh
-          ? (m.batterySoc ?? 0) >= 99 ? 'Full' : 'Resting'
-          : '<a href="#device">Add battery size</a> to see time left';
+          ? t((m.batterySoc ?? 0) >= 99 ? 'Full' : 'Resting')
+          : t('{link} to see time left', { link: `<a href="#device">${t('Add battery size')}</a>` });
     // Prefer what we read from (or just set on) the inverter, then the reading, then ask once.
     const prField = state.settings ? findField(state.settings.fields, /output source priority|output priority/i) : null;
     const pri = prField && state.values[prField.id] !== undefined
@@ -2616,20 +3283,20 @@ function Overview() {
     if (!pri) loadOutputPriority();
     const def = pri && OUTPUT_CHOICES.find((c) => c.re.test(pri));
     $('#r-order').innerHTML = pri
-      ? `${esc(def ? def.title : pri)} <a href="#controls">Change</a>`
+      ? `${esc(def ? t(def.title) : tv(pri))} <a href="#controls">${t('Change')}</a>`
       : state.priorityTried === 'done'
-        ? '<a href="#controls">See Controls</a>'
-        : '<span class="muted">Checking…</span>';
+        ? `<a href="#controls">${t('See Controls')}</a>`
+        : `<span class="muted">${t('Checking…')}</span>`;
 
     const gridDown = isNum(m.gridVoltage) && m.gridVoltage < 90;
-    setNode('solar', m.pvPower > TH, valueHTML(m.pvPower), isNum(m.pvVoltage) ? `${fixed(m.pvVoltage)} V` : '');
-    setNode('grid', m.gridPower > TH, valueHTML(m.gridPower, { approx: m.gridPowerEstimated }), gridDown ? 'No grid power' : isNum(m.gridVoltage) ? `${fixed(m.gridVoltage)} V, ${fixed(m.gridFrequency)} Hz` : '');
+    setNode('solar', m.pvPower > TH, valueHTML(m.pvPower), isNum(m.pvVoltage) ? bidi(`${fixed(m.pvVoltage)} V`) : '');
+    setNode('grid', m.gridPower > TH, valueHTML(m.gridPower, { approx: m.gridPowerEstimated }), gridDown ? t('No grid power') : isNum(m.gridVoltage) ? bidi(`${fixed(m.gridVoltage)} V, ${fixed(m.gridFrequency)} Hz`) : '');
     $('#n-grid').dataset.off = String(gridDown);
-    setNode('load', m.loadPower > TH, valueHTML(m.loadPower), isNum(m.loadPercent) ? `${Math.round(m.loadPercent)}% of capacity` : '');
+    setNode('load', m.loadPower > TH, valueHTML(m.loadPower), isNum(m.loadPercent) ? t('{pct} of capacity', { pct: bidi(`${Math.round(m.loadPercent)}%`) }) : '');
     const bp = m.batteryPower;
-    const soc = isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}%` : '';
+    const soc = isNum(m.batterySoc) ? bidi(`${Math.round(m.batterySoc)}%`) : '';
     setNode('battery', Math.abs(bp || 0) > TH, valueHTML(Math.abs(bp ?? NaN)),
-      [bp > TH ? 'Charging' : bp < -TH ? 'Discharging' : 'Resting', soc].filter(Boolean).join(', '));
+      [t(bp > TH ? 'Charging' : bp < -TH ? 'Discharging' : 'Resting'), soc].filter(Boolean).join(isRTL() ? '، ' : ', '));
     const bar = $('#bbar');
     bar.style.width = `${Math.max(0, Math.min(100, m.batterySoc || 0))}%`;
     bar.parentElement.classList.toggle('low', (m.batterySoc ?? 100) < 20);
@@ -2654,10 +3321,10 @@ function Overview() {
     const peak = peakOf('pv'), peakLoad = peakOf('load'), peakGrid = peakOf('grid');
     const share = home > 0 ? Math.max(0, Math.min(100, Math.round((1 - grid / home) * 100))) : null;
     box.innerHTML = `
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>Solar made</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak && peak.pv > 0 ? `Peak ${powerText(peak.pv)} at ${peak.t.slice(11, 16)}` : 'No sun yet today'}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>Home used</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${peakLoad ? `Peak ${powerText(peakLoad.load)} at ${peakLoad.t.slice(11, 16)}` : 'Since midnight'}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>From grid</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? `Peak ${powerText(peakGrid.grid)} (estimated)` : 'Estimated from readings'}</span></div>
-      <div><span class="stat-label">Self-powered</span><span class="stat-value">${share ?? '–'}<small>%</small></span><span class="stat-note">Of today's use from sun and battery</span></div>`;
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar made')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak && peak.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: peak.t.slice(11, 16) }) : t('No sun yet today')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home used')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${peakLoad ? t('Peak {p} at {time}', { p: powerText(peakLoad.load), time: peakLoad.t.slice(11, 16) }) : t('Since midnight')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? t('Peak {p} (estimated)', { p: powerText(peakGrid.grid) }) : t('Estimated from readings')}</span></div>
+      <div><span class="stat-label">${t('Self-powered')}</span><span class="stat-value">${share ?? '–'}<small>%</small></span><span class="stat-note">${t("Of today's use from sun and battery")}</span></div>`;
 
     const key = `${state.today?.date}:${pts.length}:${pts.at(-1)?.t}`;
     if (key === chartsKey) return;
@@ -2665,17 +3332,17 @@ function Overview() {
     charts.forEach((c) => c.destroy());
     charts = [];
     if (!pts.length) {
-      $('#c-power').innerHTML = emptyHTML('No readings yet today', 'The datalogger uploads every few minutes. The chart fills in as data arrives.');
+      $('#c-power').innerHTML = emptyHTML(t('No readings yet today'), t('The datalogger uploads every few minutes. The chart fills in as data arrives.'));
       $('#c-soc').innerHTML = '';
       return;
     }
     charts.push(lineChart($('#c-power'), {
       date: state.today.date, points: pts, unit: 'W', height: 280, group: 'today', fmt: (v) => powerText(v, { signed: v < 0 }),
-      series: POWER_SERIES, isHidden,
+      series: powerSeries(), isHidden,
     }));
     charts.push(lineChart($('#c-soc'), {
       date: state.today.date, points: pts, unit: '%', height: 120, group: 'today', fmt: (v) => `${Math.round(v)}%`,
-      series: [{ key: 'soc', label: 'Battery', color: C.battery }],
+      series: [{ key: 'soc', label: t('Battery'), color: C.battery }],
     }));
   }
 
@@ -2718,24 +3385,24 @@ function renderReadings(m) {
   const pill = (s) => {
     if (!s) return '–';
     const cls = /fault|lost|error|over|low|under/i.test(s) ? 'warn' : /normal|charging|on/i.test(s) ? 'good' : '';
-    return `<span class="pill ${cls}">${esc(s)}</span>`;
+    return `<span class="pill ${cls}">${esc(tv(s))}</span>`;
   };
   const kv = (k, v) => `<div class="kv"><dt>${k}</dt><dd class="num">${v}</dd></div>`;
-  const u = (v, unit, d = 1) => (isNum(v) ? `${fixed(v, d)} ${unit}` : '–');
+  const u = (v, unit, d = 1) => (isNum(v) ? bidi(`${fixed(v, d)} ${unit}`) : '–');
   $('#readings').innerHTML = `
-    <section><h3><i class="swatch" style="--c:${C.solar}"></i>Solar</h3><dl>
-      ${kv('Power', powerText(m.pvPower))}${kv('Voltage', u(m.pvVoltage, 'V'))}${kv('Current', u(m.pvCurrent, 'A'))}${st.pv ? kv('Status', pill(st.pv)) : ''}
+    <section><h3><i class="swatch" style="--c:${C.solar}"></i>${t('Solar')}</h3><dl>
+      ${kv(t('Power'), powerText(m.pvPower))}${kv(t('Voltage'), u(m.pvVoltage, 'V'))}${kv(t('Current'), u(m.pvCurrent, 'A'))}${st.pv ? kv(t('Status'), pill(st.pv)) : ''}
     </dl></section>
-    <section><h3><i class="swatch" style="--c:${C.battery}"></i>Battery</h3><dl>
-      ${kv('Power', isNum(m.batteryPower) ? `${powerText(m.batteryPower, { signed: true })}` : '–')}${kv('Charge', isNum(m.batterySoc) ? `${Math.round(m.batterySoc)}%` : '–')}${kv('Voltage', u(m.batteryVoltage, 'V'))}
-      ${kv('Charging current', u(m.chargeCurrent, 'A', 0))}${kv('Discharge current', u(m.dischargeCurrent, 'A', 0))}${st.battery ? kv('Status', pill(st.battery)) : ''}
+    <section><h3><i class="swatch" style="--c:${C.battery}"></i>${t('Battery')}</h3><dl>
+      ${kv(t('Power'), isNum(m.batteryPower) ? `<span dir="ltr">${powerText(m.batteryPower, { signed: true })}</span>` : '–')}${kv(t('Charge'), isNum(m.batterySoc) ? bidi(`${Math.round(m.batterySoc)}%`) : '–')}${kv(t('Voltage'), u(m.batteryVoltage, 'V'))}
+      ${kv(t('Charging current'), u(m.chargeCurrent, 'A', 0))}${kv(t('Discharge current'), u(m.dischargeCurrent, 'A', 0))}${st.battery ? kv(t('Status'), pill(st.battery)) : ''}
     </dl></section>
-    <section><h3><i class="swatch" style="--c:${C.grid}"></i>Grid</h3><dl>
-      ${kv(m.gridPowerEstimated ? 'Power (estimated)' : 'Power', powerText(m.gridPower))}${kv('Voltage', u(m.gridVoltage, 'V'))}${kv('Frequency', u(m.gridFrequency, 'Hz'))}${st.mains ? kv('Status', pill(st.mains)) : ''}
+    <section><h3><i class="swatch" style="--c:${C.grid}"></i>${t('Grid')}</h3><dl>
+      ${kv(t(m.gridPowerEstimated ? 'Power (estimated)' : 'Power'), powerText(m.gridPower))}${kv(t('Voltage'), u(m.gridVoltage, 'V'))}${kv(t('Frequency'), u(m.gridFrequency, 'Hz'))}${st.mains ? kv(t('Status'), pill(st.mains)) : ''}
     </dl></section>
-    <section><h3><i class="swatch" style="--c:${C.load}"></i>Output to home</h3><dl>
-      ${kv('Power', powerText(m.loadPower))}${kv('Apparent power', isNum(m.loadApparent) ? `${Math.round(m.loadApparent).toLocaleString('en-US')} VA` : '–')}${kv('Voltage', u(m.outputVoltage, 'V'))}${kv('Frequency', u(m.outputFrequency, 'Hz'))}
-      ${kv('Load', isNum(m.loadPercent) ? `${Math.round(m.loadPercent)}%` : '–')}${isNum(m.temperature) ? kv('Inverter temperature', `${Math.round(m.temperature)} °C`) : ''}
+    <section><h3><i class="swatch" style="--c:${C.load}"></i>${t('Output to home')}</h3><dl>
+      ${kv(t('Power'), powerText(m.loadPower))}${kv(t('Apparent power'), isNum(m.loadApparent) ? bidi(`${Math.round(m.loadApparent).toLocaleString('en-US')} VA`) : '–')}${kv(t('Voltage'), u(m.outputVoltage, 'V'))}${kv(t('Frequency'), u(m.outputFrequency, 'Hz'))}
+      ${kv(t('Load'), isNum(m.loadPercent) ? bidi(`${Math.round(m.loadPercent)}%`) : '–')}${isNum(m.temperature) ? kv(t('Inverter temperature'), bidi(`${Math.round(m.temperature)} °C`)) : ''}
     </dl></section>`;
 }
 
@@ -2754,39 +3421,39 @@ function History(params) {
     d.setDate(d.getDate() + n);
     return ymd(d);
   };
-  const pretty = (s) => parseLocal(`${s}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: s.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
+  const pretty = (s) => parseLocal(`${s}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: s.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
 
   main.innerHTML = `
   <div class="stack">
     <div class="daybar">
       <div class="daynav">
-        <button class="btn icon" type="button" id="h-prev" aria-label="Previous day">${ICON.prev}</button>
+        <button class="btn icon flip-rtl" type="button" id="h-prev" aria-label="${t('Previous day')}">${ICON.prev}</button>
         <h1 id="h-date" aria-live="polite"></h1>
-        <button class="btn icon" type="button" id="h-next" aria-label="Next day">${ICON.next}</button>
+        <button class="btn icon flip-rtl" type="button" id="h-next" aria-label="${t('Next day')}">${ICON.next}</button>
       </div>
       <div class="daynav">
-        <label class="sr-only" for="h-pick">Pick a day</label>
+        <label class="sr-only" for="h-pick">${t('Pick a day')}</label>
         <input class="input" type="date" id="h-pick" max="${today}">
-        <button class="btn" type="button" id="h-table" aria-pressed="false">Show table</button>
-        <button class="btn" type="button" id="h-csv">${ICON.download}Download CSV</button>
+        <button class="btn" type="button" id="h-table" aria-pressed="false">${t('Show table')}</button>
+        <button class="btn" type="button" id="h-csv">${ICON.download}${t('Download CSV')}</button>
       </div>
     </div>
-    <section class="panel today" id="h-totals" aria-label="Day totals"></section>
+    <section class="panel today" id="h-totals" aria-label="${t('Day totals')}"></section>
     <section class="panel" aria-labelledby="hp-title">
       <div class="panel-head">
-        <h2 id="hp-title">Power</h2>
+        <h2 id="hp-title">${t('Power')}</h2>
         ${legendHTML()}
       </div>
       ${zoomBarHTML('hist')}
       <div id="h-power"></div>
-      <div class="chart-sub"><h3>Battery level</h3><div id="h-soc"></div></div>
-      <div class="chart-sub"><h3>Battery voltage</h3><div id="h-bv"></div></div>
+      <div class="chart-sub"><h3>${t('Battery level')}</h3><div id="h-soc"></div></div>
+      <div class="chart-sub"><h3>${t('Battery voltage')}</h3><div id="h-bv"></div></div>
     </section>
     <section class="panel" aria-labelledby="hg-title">
-      <div class="panel-head"><h2 id="hg-title">Grid</h2><p>Times use the inverter's clock</p></div>
+      <div class="panel-head"><h2 id="hg-title">${t('Grid power')}</h2><p>${t("Times use the inverter's clock")}</p></div>
       <div id="hg-body"></div>
     </section>
-    <section class="panel" id="h-tablewrap" hidden><div class="panel-head"><h2>Readings</h2></div><div class="table-wrap" id="h-tbl"></div></section>
+    <section class="panel" id="h-tablewrap" hidden><div class="panel-head"><h2>${t('Readings')}</h2></div><div class="table-wrap" id="h-tbl"></div></section>
   </div>`;
 
   wireLegend(main);
@@ -2800,11 +3467,11 @@ function History(params) {
   $('#h-table').onclick = (e) => {
     showTable = !showTable;
     e.currentTarget.setAttribute('aria-pressed', String(showTable));
-    e.currentTarget.textContent = showTable ? 'Hide table' : 'Show table';
+    e.currentTarget.textContent = t(showTable ? 'Hide table' : 'Show table');
     draw();
   };
   $('#h-csv').onclick = () => {
-    if (!data?.points?.length) return toast('Nothing to download for this day.');
+    if (!data?.points?.length) return toast(t('Nothing to download for this day.'));
     const head = 'time,solar_w,home_w,grid_w_estimated,battery_soc_pct,battery_v,battery_w,grid_v';
     const rows = data.points.map((p) => [p.t.replace('T', ' '), p.pv, p.load, p.grid, p.soc, p.bv, p.bp, p.gv].map((v) => v ?? '').join(','));
     const blob = new Blob([[head, ...rows].join('\n')], { type: 'text/csv' });
@@ -2822,7 +3489,7 @@ function History(params) {
 
   async function load() {
     const my = ++token;
-    $('#h-date').textContent = date === today ? 'Today' : pretty(date);
+    $('#h-date').textContent = date === today ? t('Today') : pretty(date);
     $('#h-pick').value = date;
     $('#h-next').disabled = date >= today;
     $('#h-power').innerHTML = '<div class="skeleton" style="height:300px"></div>';
@@ -2835,7 +3502,7 @@ function History(params) {
     } catch (err) {
       if (my !== token) return;
       data = null;
-      $('#h-power').innerHTML = emptyHTML("Couldn't load this day", err.message, '<button class="btn" type="button" id="h-retry">Try again</button>');
+      $('#h-power').innerHTML = emptyHTML(t("Couldn't load this day"), err.message, `<button class="btn" type="button" id="h-retry">${t('Try again')}</button>`);
       $('#h-retry').onclick = load;
       return;
     }
@@ -2852,19 +3519,19 @@ function History(params) {
     for (const p of pts) if (isNum(p.pv) && (!peak || p.pv > peak.pv)) peak = p;
     const socs = pts.map((p) => p.soc).filter(isNum);
     $('#h-totals').innerHTML = `
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>Solar made</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak?.pv > 0 ? `Peak ${powerText(peak.pv)} at ${peak.t.slice(11, 16)}` : 'No solar recorded'}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>Home used</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${pts.length} readings</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>From grid</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">Estimated</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>Battery range</span><span class="stat-value">${socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}` : '–'}<small>%</small></span><span class="stat-note">Self-powered ${share ?? '–'}%</span></div>`;
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar made')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak?.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: peak.t.slice(11, 16) }) : t('No solar recorded')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home used')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${t('{n} readings', { n: pts.length })}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${t('Estimated')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery range')}</span><span class="stat-value" dir="ltr">${socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}` : '–'}<small>%</small></span><span class="stat-note">${t('Self-powered {pct}', { pct: bidi(`${share ?? '–'}%`) })}</span></div>`;
     if (!pts.length) {
-      $('#h-power').innerHTML = emptyHTML('No readings for this day', 'The datalogger may have been offline, or this day is before it was installed.');
+      $('#h-power').innerHTML = emptyHTML(t('No readings for this day'), t('The datalogger may have been offline, or this day is before it was installed.'));
       $('#h-tablewrap').hidden = true;
-      $('#hg-body').innerHTML = '<p class="muted">No readings for this day.</p>';
+      $('#hg-body').innerHTML = `<p class="muted">${t('No readings for this day.')}</p>`;
       return;
     }
     charts.push(lineChart($('#h-power'), {
       date, points: pts, unit: 'W', height: 320, group: 'hist', fmt: (v) => powerText(v, { signed: v < 0 }),
-      series: POWER_SERIES, isHidden,
+      series: powerSeries(), isHidden,
     }));
     const isToday = date === deviceToday();
     const g = isToday && state.today?.date === date ? todayGrid() : { tl: gridTimeline(pts, date, isToday ? deviceNowF(date, pts) : 1), streak: null, nowF: 1 };
@@ -2872,7 +3539,7 @@ function History(params) {
     wireGridPanel($('#hg-body'), 'hist');
     charts.push(lineChart($('#h-soc'), {
       date, points: pts, unit: '%', height: 120, group: 'hist', fmt: (v) => `${Math.round(v)}%`,
-      series: [{ key: 'soc', label: 'Battery', color: C.battery }],
+      series: [{ key: 'soc', label: t('Battery'), color: C.battery }],
     }));
     const bvPts = pts.filter((p) => isNum(p.bv));
     if (bvPts.length) {
@@ -2881,14 +3548,14 @@ function History(params) {
       charts.push(lineChart($('#h-bv'), {
         date, points: bvPts, unit: 'V', height: 120, group: 'hist', yMin: lo, yMax: hi,
         tickFmt: (v) => `${v.toFixed(v % 1 ? 1 : 0)} V`, fmt: (v) => `${v.toFixed(1)} V`,
-        series: [{ key: 'bv', label: 'Voltage', color: C.battery }],
+        series: [{ key: 'bv', label: t('Voltage'), color: C.battery }],
       }));
     }
     const tw = $('#h-tablewrap');
     tw.hidden = !showTable;
     if (showTable) {
-      $('#h-tbl').innerHTML = `<table><thead><tr><th>Time</th><th>Solar</th><th>Home</th><th>Grid (est.)</th><th>Battery</th><th>Battery V</th><th>Battery power</th></tr></thead><tbody>${pts
-        .map((p) => `<tr><td>${p.t.slice(11, 16)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td>${powerText(p.bp, { signed: true })}</td></tr>`)
+      $('#h-tbl').innerHTML = `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t('Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
+        .map((p) => `<tr><td>${p.t.slice(11, 16)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td dir="ltr">${powerText(p.bp, { signed: true })}</td></tr>`)
         .join('')}</tbody></table>`;
     }
   }
@@ -2929,6 +3596,7 @@ const GROUPS = [
   { re: /.*/, name: 'System' },
 ];
 const DANGER = /restore|default|clear|reset|factory/i;
+const PATH_NAMES = { solar: 'Solar', battery: 'Battery', grid: 'Grid' };
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9.]/g, '');
 
 function findField(fields, re) {
@@ -2950,7 +3618,7 @@ function toKey(field, raw) {
   return o ? o.key : null;
 }
 function labelOf(field, key) {
-  if (key === null || key === undefined) return 'Unknown';
+  if (key === null || key === undefined) return t('Unknown');
   return field.options?.find((o) => o.key === String(key))?.label ?? `${key}${field.unit ? ` ${field.unit}` : ''}`;
 }
 
@@ -2971,20 +3639,20 @@ function Controls() {
   main.innerHTML = `
   <div class="stack">
     <section class="panel" aria-labelledby="out-title">
-      <div class="control-head"><h2 id="out-title">What powers the house</h2><span class="now" id="out-now"></span></div>
+      <div class="control-head"><h2 id="out-title">${t('What powers the house')}</h2><span class="now" id="out-now"></span></div>
       <div class="choice-group" role="radiogroup" aria-labelledby="out-title" id="out-choices"><div class="skeleton" style="height:120px"></div></div>
     </section>
     <section class="panel" aria-labelledby="chg-title">
-      <div class="control-head"><h2 id="chg-title">What charges the battery</h2><span class="now" id="chg-now"></span></div>
+      <div class="control-head"><h2 id="chg-title">${t('What charges the battery')}</h2><span class="now" id="chg-now"></span></div>
       <div class="choice-group" role="radiogroup" aria-labelledby="chg-title" id="chg-choices"><div class="skeleton" style="height:120px"></div></div>
       <div class="cols-2" id="chg-limits" style="margin-top:18px"></div>
     </section>
     <section class="panel" aria-labelledby="all-title">
-      <div class="panel-head"><h2 id="all-title">All settings</h2><p>Changes go to the inverter through the WatchPower cloud and can take up to a minute.</p></div>
+      <div class="panel-head"><h2 id="all-title">${t('All settings')}</h2><p>${t('Changes go to the inverter through the WatchPower cloud and can take up to a minute.')}</p></div>
       <div class="settings-tools">
-        <label class="sr-only" for="s-search">Search settings</label>
-        <input class="input" id="s-search" type="search" placeholder="Search settings">
-        <button class="btn" type="button" id="s-read">${ICON.refresh}Read values from inverter</button>
+        <label class="sr-only" for="s-search">${t('Search settings')}</label>
+        <input class="input" id="s-search" type="search" placeholder="${t('Search settings')}">
+        <button class="btn" type="button" id="s-read">${ICON.refresh}<span>${t('Read values from inverter')}</span></button>
       </div>
       <div id="s-list"><div class="skeleton" style="height:240px"></div></div>
     </section>
@@ -3004,7 +3672,7 @@ function Controls() {
         if (f) await readOne(f, true);
       }
     } catch (err) {
-      $('#s-list').innerHTML = emptyHTML("Couldn't load the inverter's settings", err.message, '<button class="btn" type="button" onclick="location.reload()">Reload</button>');
+      $('#s-list').innerHTML = emptyHTML(t("Couldn't load the inverter's settings"), err.message, `<button class="btn" type="button" onclick="location.reload()">${t('Reload')}</button>`);
       $('#out-choices').innerHTML = '';
       $('#chg-choices').innerHTML = '';
     }
@@ -3029,7 +3697,7 @@ function Controls() {
     const readable = fields.filter((f) => !DANGER.test(f.name));
     let failed = 0;
     for (let i = 0; i < readable.length; i++) {
-      btn.lastChild.textContent = `Reading ${i + 1} of ${readable.length}`;
+      btn.lastChild.textContent = t('Reading {i} of {n}', { i: i + 1, n: readable.length });
       try {
         await readOne(readable[i], false);
       } catch {
@@ -3037,28 +3705,28 @@ function Controls() {
       }
     }
     btn.disabled = false;
-    btn.lastChild.textContent = 'Read values from inverter';
+    btn.lastChild.textContent = t('Read values from inverter');
     reading = false;
-    toast(failed ? `Read ${readable.length - failed} settings. ${failed} didn't answer; try again in a minute.` : `Read all ${readable.length} settings from the inverter.`, failed ? 'bad' : 'ok');
+    toast(failed ? t("Read {ok} of {n} settings. The rest didn't answer; try again in a minute.", { ok: readable.length - failed, n: readable.length }) : t('Read all {n} settings from the inverter.', { n: readable.length }), failed ? 'bad' : 'ok');
   };
   $('#s-search').oninput = () => drawList();
 
   function choiceCards(field, defs, host, nowEl) {
     if (!field) {
-      host.innerHTML = `<p class="muted">This inverter doesn't offer this setting through the cloud.</p>`;
+      host.innerHTML = `<p class="muted">${t("This inverter doesn't offer this setting through the cloud.")}</p>`;
       return;
     }
     const cur = state.values[field.id];
-    nowEl.textContent = cur !== undefined ? `Now: ${labelOf(field, cur)}` : 'Current value not read yet';
+    nowEl.textContent = cur !== undefined ? t('Now: {v}', { v: tv(labelOf(field, cur)) }) : t('Current value not read yet');
     host.innerHTML = field.options
       .map((o) => {
         const d = defs.find((x) => x.re.test(o.label)) || { title: o.label, desc: '', path: [] };
         const checked = cur === o.key;
         return `<button type="button" class="choice" role="radio" aria-checked="${checked}" data-key="${esc(o.key)}" ${state.pending.has(field.id) ? 'data-pending="true"' : ''} ${ro ? 'disabled' : ''}>
-          <span class="choice-title">${esc(d.title)}</span>
-          <span class="choice-desc">${esc(d.desc)}</span>
-          ${d.path.length ? `<span class="choice-path" aria-label="Order: ${d.path.join(', ')}">${d.path.map((p) => `<i style="--c:${C[p]}" title="${p}"></i>`).join('')}</span>` : ''}
-          <span class="faint" style="font-size:.8125rem">Inverter setting: ${esc(o.label)}</span>
+          <span class="choice-title">${esc(d.desc ? t(d.title) : tv(d.title))}</span>
+          <span class="choice-desc">${esc(d.desc ? t(d.desc) : '')}</span>
+          ${d.path.length ? `<span class="choice-path" aria-label="${esc(t('Order: {list}', { list: d.path.map((p) => t(PATH_NAMES[p])).join(isRTL() ? '، ' : ', ') }))}">${d.path.map((p) => `<i style="--c:${C[p]}" title="${esc(t(PATH_NAMES[p]))}"></i>`).join('')}</span>` : ''}
+          <span class="faint" style="font-size:.8125rem">${esc(t('Inverter setting: {v}', { v: o.label }))}</span>
         </button>`;
       })
       .join('');
@@ -3066,7 +3734,7 @@ function Controls() {
       b.onclick = () => {
         if (b.getAttribute('aria-checked') === 'true') return;
         const def = defs.find((x) => x.re.test(labelOf(field, b.dataset.key)));
-        change(field, b.dataset.key, def?.desc);
+        change(field, b.dataset.key, def?.desc && t(def.desc));
       };
     });
     // Arrow-key navigation inside the radiogroup
@@ -3082,17 +3750,17 @@ function Controls() {
   function selectHTML(f) {
     const cur = state.values[f.id];
     if (!f.options) {
-      return `<input class="input" type="text" inputmode="decimal" value="${esc(cur ?? '')}" data-id="${esc(f.id)}" aria-label="${esc(f.name)}" ${ro ? 'disabled' : ''}><button class="btn" type="button" data-apply="${esc(f.id)}" ${ro ? 'disabled' : ''}>Apply</button>`;
+      return `<input class="input" type="text" inputmode="decimal" value="${esc(cur ?? '')}" data-id="${esc(f.id)}" aria-label="${esc(tn(f.name))}" ${ro ? 'disabled' : ''}><button class="btn" type="button" data-apply="${esc(f.id)}" ${ro ? 'disabled' : ''}>${t('Apply')}</button>`;
     }
     const danger = DANGER.test(f.name);
-    return `<select class="select" data-id="${esc(f.id)}" aria-label="${esc(f.name)}" ${ro || state.pending.has(f.id) ? 'disabled' : ''}>
-      ${cur === undefined || danger ? `<option value="" selected>${danger ? 'Choose to run' : 'Not read yet'}</option>` : ''}
-      ${f.options.map((o) => `<option value="${esc(o.key)}" ${!danger && o.key === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+    return `<select class="select" data-id="${esc(f.id)}" aria-label="${esc(tn(f.name))}" ${ro || state.pending.has(f.id) ? 'disabled' : ''}>
+      ${cur === undefined || danger ? `<option value="" selected>${t(danger ? 'Choose to run' : 'Not read yet')}</option>` : ''}
+      ${f.options.map((o) => `<option value="${esc(o.key)}" ${!danger && o.key === cur ? 'selected' : ''}>${esc(tv(o.label))}</option>`).join('')}
     </select>`;
   }
 
   function limitRow(f) {
-    return `<div class="field"><label for="lim-${esc(f.id)}">${esc(f.name)}</label>${selectHTML(f).replace('<select', `<select id="lim-${esc(f.id)}"`)}</div>`;
+    return `<div class="field"><label for="lim-${esc(f.id)}">${esc(tn(f.name))}</label>${selectHTML(f).replace('<select', `<select id="lim-${esc(f.id)}"`)}</div>`;
   }
 
   function wireInputs(root) {
@@ -3107,7 +3775,7 @@ function Controls() {
       b.onclick = () => {
         const f = fields.find((x) => x.id === b.dataset.apply);
         const v = root.querySelector(`input[data-id="${CSS.escape(f.id)}"]`).value.trim();
-        if (!v) return toast('Enter a value first.', 'bad');
+        if (!v) return toast(t('Enter a value first.'), 'bad');
         change(f, v);
       };
     });
@@ -3115,9 +3783,9 @@ function Controls() {
 
   function drawList() {
     const q = $('#s-search').value.trim().toLowerCase();
-    const list = fields.filter((f) => !q || f.name.toLowerCase().includes(q));
+    const list = fields.filter((f) => !q || f.name.toLowerCase().includes(q) || tn(f.name).toLowerCase().includes(q));
     if (!list.length) {
-      $('#s-list').innerHTML = emptyHTML('No settings match', `Nothing is called "${q}". Try a shorter word, like "charge" or "voltage".`);
+      $('#s-list').innerHTML = emptyHTML(t('No settings match'), t('Nothing is called "{q}". Try a shorter word, like "charge" or "voltage".', { q }));
       return;
     }
     const groups = new Map();
@@ -3127,12 +3795,12 @@ function Controls() {
       groups.get(g).push(f);
     }
     $('#s-list').innerHTML = [...groups]
-      .map(([g, fs]) => `<div class="setting-group"><h3>${esc(g)}</h3>${fs
+      .map(([g, fs]) => `<div class="setting-group"><h3>${esc(t(g))}</h3>${fs
         .map((f) => {
           const cur = state.values[f.id];
           const danger = DANGER.test(f.name);
           return `<div class="setting ${danger ? 'danger' : ''}">
-            <div><div class="setting-name">${esc(f.name)}</div><div class="setting-now">${danger ? 'Runs once when applied' : state.pending.has(f.id) ? 'Sending to inverter…' : cur !== undefined ? `Now: ${esc(labelOf(f, cur))}` : 'Not read yet'}${f.hint ? `. ${esc(f.hint)}` : ''}</div></div>
+            <div><div class="setting-name" data-danger="${esc(t('Resets data'))}">${esc(tn(f.name))}</div><div class="setting-now">${danger ? t('Runs once when applied') : state.pending.has(f.id) ? t('Sending to inverter…') : cur !== undefined ? esc(t('Now: {v}', { v: tv(labelOf(f, cur)) })) : t('Not read yet')}${f.hint ? `. ${esc(f.hint)}` : ''}</div></div>
             <div class="setting-edit">${selectHTML(f)}</div>
           </div>`;
         })
@@ -3154,13 +3822,14 @@ function Controls() {
   async function change(field, key, note) {
     const from = state.values[field.id];
     const danger = DANGER.test(field.name);
+    const name = tn(field.name);
     const ok = await confirmDialog({
-      title: danger ? `${field.name}?` : `Change ${field.name.toLowerCase()}?`,
+      title: danger ? t('{name}?', { name }) : t('Change {name}?', { name: getLang() === 'ar' ? name : name.toLowerCase() }),
       body: `
-        ${danger ? '' : `<div class="change"><div><small>Now</small><strong>${esc(labelOf(field, from))}</strong></div><span aria-hidden="true">${ICON.right}</span><div><small>New</small><strong>${esc(labelOf(field, key))}</strong></div></div>`}
+        ${danger ? '' : `<div class="change"><div><small>${t('Now')}</small><strong>${esc(tv(labelOf(field, from)))}</strong></div><span aria-hidden="true" class="flip-rtl">${ICON.right}</span><div><small>${t('New')}</small><strong>${esc(tv(labelOf(field, key)))}</strong></div></div>`}
         ${note ? `<p>${esc(note)}</p>` : ''}
-        ${danger ? '<p><strong>This cannot be undone.</strong> The inverter acts on it straight away.</p>' : '<p>The inverter usually picks up the change within a minute.</p>'}`,
-      okText: danger ? 'Run it' : 'Apply to inverter',
+        ${danger ? `<p><strong>${t('This cannot be undone.')}</strong> ${t('The inverter acts on it straight away.')}</p>` : `<p>${t('The inverter usually picks up the change within a minute.')}</p>`}`,
+      okText: t(danger ? 'Run it' : 'Apply to inverter'),
       danger,
     });
     if (!ok) {
@@ -3174,12 +3843,12 @@ function Controls() {
       if (!danger) state.values[field.id] = String(key);
       const rb = res.readBack !== null && res.readBack !== undefined ? toKey(field, res.readBack) : null;
       if (!danger && rb !== null && rb !== String(key)) {
-        toast(`Sent. The inverter still reports ${labelOf(field, rb)}; it may need a minute to switch.`, 'ok');
+        toast(t('Sent. The inverter still reports {v}; it may need a minute to switch.', { v: tv(labelOf(field, rb)) }), 'ok');
       } else {
-        toast(danger ? `${field.name}: done.` : `${field.name} set to ${labelOf(field, key)}.`, 'ok');
+        toast(danger ? t('{name}: done.', { name }) : t('{name} set to {v}.', { name, v: tv(labelOf(field, key)) }), 'ok');
       }
     } catch (err) {
-      toast(`${field.name} wasn't changed. ${err.message}`, 'bad');
+      toast(t("{name} wasn't changed. {msg}", { name, msg: err.message }), 'bad');
     } finally {
       state.pending.delete(field.id);
       draw();
@@ -3198,53 +3867,57 @@ function Controls() {
 // ---------------------------------------------------------------- Device
 function Device() {
   const p = state.prefs;
+  const radios = (name, labelId, items, cols) =>
+    `<div class="choice-group" role="radiogroup" aria-labelledby="${labelId}" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${items
+      .map(([v, title, desc, lang]) => `<button type="button" class="choice" role="radio" aria-checked="${p[name] === v}" data-${name}-opt="${v}"${lang ? ` lang="${lang}"` : ''}><span class="choice-title">${title}</span>${desc ? `<span class="choice-desc" dir="ltr">${desc}</span>` : ''}</button>`)
+      .join('')}</div>`;
   main.innerHTML = `
   <div class="stack">
     <div class="cols-2">
       <section class="panel" aria-labelledby="dev-title">
-        <div class="panel-head"><h2 id="dev-title">Inverter</h2></div>
-        ${state.devices.length > 1 ? `<div class="field" style="margin-bottom:12px"><label for="d-pick">Showing</label><select class="select" id="d-pick">${state.devices.map((d) => `<option value="${esc(d.sn)}" ${d.sn === state.sn ? 'selected' : ''}>${esc(d.alias)} (${esc(d.sn)})</option>`).join('')}</select></div>` : ''}
+        <div class="panel-head"><h2 id="dev-title">${t('Inverter')}</h2></div>
+        ${state.devices.length > 1 ? `<div class="field" style="margin-bottom:12px"><label for="d-pick">${t('Showing')}</label><select class="select" id="d-pick">${state.devices.map((d) => `<option value="${esc(d.sn)}" ${d.sn === state.sn ? 'selected' : ''}>${esc(d.alias)} (${esc(d.sn)})</option>`).join('')}</select></div>` : ''}
         <dl id="d-info"></dl>
       </section>
       <section class="panel" aria-labelledby="pref-title">
-        <div class="panel-head"><h2 id="pref-title">Preferences</h2></div>
+        <div class="panel-head"><h2 id="pref-title">${t('Preferences')}</h2></div>
         <div class="stack" style="gap:18px">
           <div class="field">
-            <label for="p-kwh">Battery size</label>
+            <span id="p-lang-l" style="font-weight:500">${t('Language')}</span>
+            ${radios('lang', 'p-lang-l', [['en', 'English', '', 'en'], ['ar', 'العربية', '', 'ar']], 2)}
+          </div>
+          <div class="field">
+            <span id="p-theme-l" style="font-weight:500">${t('Appearance')}</span>
+            ${radios('theme', 'p-theme-l', [['system', t('Match device')], ['light', t('Light')], ['dark', t('Dark')]], 3)}
+          </div>
+          <div class="field">
+            <label for="p-kwh">${t('Battery size')}</label>
             <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="10.2"><span class="muted">kWh</span></div>
-            <span class="hint">Used to estimate how long the battery will last. A 48 V, 200 Ah bank is about 10.2 kWh.</span>
+            <span class="hint">${t('Used to estimate how long the battery will last. A 48 V, 200 Ah bank is about 10.2 kWh.')}</span>
           </div>
           <div class="field">
-            <label for="p-refresh">Check for new data every</label>
+            <label for="p-refresh">${t('Check for new data every')}</label>
             <select class="select" id="p-refresh" style="width:180px">
-              ${[[30, '30 seconds'], [60, 'minute'], [120, '2 minutes'], [300, '5 minutes']].map(([v, l]) => `<option value="${v}" ${p.refreshSec === v ? 'selected' : ''}>${l}</option>`).join('')}
+              ${[[30, '30 seconds'], [60, 'minute'], [120, '2 minutes'], [300, '5 minutes']].map(([v, l]) => `<option value="${v}" ${p.refreshSec === v ? 'selected' : ''}>${t(l)}</option>`).join('')}
             </select>
-            <span class="hint">The datalogger uploads about every 5 minutes, so faster checks only catch new uploads sooner.</span>
+            <span class="hint">${t('The datalogger uploads about every 5 minutes, so faster checks only catch new uploads sooner.')}</span>
           </div>
           <div class="field">
-            <span id="p-units-l" style="font-weight:500">Show power as</span>
-            <div class="choice-group" role="radiogroup" aria-labelledby="p-units-l" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-              ${[['W', 'Watts', '3,780 W'], ['kW', 'Kilowatts', '3.78 kW']].map(([v, t, ex]) => `<button type="button" class="choice" role="radio" aria-checked="${p.powerUnits === v}" data-units-opt="${v}"><span class="choice-title">${t}</span><span class="choice-desc">${ex}</span></button>`).join('')}
-            </div>
-          </div>
-          <div class="field">
-            <span id="p-theme-l" style="font-weight:500">Appearance</span>
-            <div class="choice-group" role="radiogroup" aria-labelledby="p-theme-l" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-              ${['system', 'light', 'dark'].map((t) => `<button type="button" class="choice" role="radio" aria-checked="${p.theme === t}" data-theme-opt="${t}"><span class="choice-title">${t === 'system' ? 'Match device' : t[0].toUpperCase() + t.slice(1)}</span></button>`).join('')}
-            </div>
+            <span id="p-units-l" style="font-weight:500">${t('Show power as')}</span>
+            ${radios('powerUnits', 'p-units-l', [['W', t('Watts'), '3,780 W'], ['kW', t('Kilowatts'), '3.78 kW']], 2)}
           </div>
           <div class="field account">
-            <span style="font-weight:500">Account</span>
+            <span style="font-weight:500">${t('Account')}</span>
             ${state.api.mode === 'demo'
-              ? '<span class="hint">You are exploring with simulated data.</span><div><button class="btn primary" type="button" id="p-logout">Sign in to your inverter</button></div>'
-              : `<span class="hint">Signed in as <strong>${esc(state.api.username)}</strong>. ${savedAccount()?.remembered ? 'Your login is saved on this device.' : 'Your login is kept only until you close this tab.'}</span><div><button class="btn" type="button" id="p-logout">Sign out</button></div>`}
+              ? `<span class="hint">${t('You are exploring with simulated data.')}</span><div><button class="btn primary" type="button" id="p-logout">${t('Sign in to your inverter')}</button></div>`
+              : `<span class="hint">${t('Signed in as {u}.', { u: `<strong>${esc(state.api.username)}</strong>` })} ${t(savedAccount()?.remembered ? 'Your login is saved on this device.' : 'Your login is kept only until you close this tab.')}</span><div><button class="btn" type="button" id="p-logout">${t('Sign out')}</button></div>`}
           </div>
         </div>
       </section>
     </div>
     <section class="panel" aria-labelledby="all-r-title">
-      <div class="panel-head"><h2 id="all-r-title">Everything the inverter reports</h2>
-        <input class="input" type="search" id="r-search" placeholder="Filter readings" aria-label="Filter readings"></div>
+      <div class="panel-head"><h2 id="all-r-title">${t('Everything the inverter reports')}</h2>
+        <input class="input" type="search" id="r-search" placeholder="${t('Filter readings')}" aria-label="${t('Filter readings')}"></div>
       <div class="table-wrap" id="r-table"></div>
     </section>
   </div>`;
@@ -3253,13 +3926,16 @@ function Device() {
     const v = parseFloat(e.target.value);
     p.batteryKwh = Number.isFinite(v) && v > 0 ? v : null;
     savePrefs();
-    toast(p.batteryKwh ? `Battery size saved: ${p.batteryKwh} kWh.` : 'Battery size cleared.');
+    toast(p.batteryKwh ? t('Battery size saved: {n} kWh.', { n: p.batteryKwh }) : t('Battery size cleared.'));
   };
   $('#p-refresh').onchange = (e) => {
     p.refreshSec = Number(e.target.value);
     savePrefs();
     schedule();
   };
+  main.querySelectorAll('[data-lang-opt]').forEach((b) => {
+    b.onclick = () => b.dataset.langOpt !== getLang() && switchLang(b.dataset.langOpt);
+  });
   main.querySelectorAll('[data-theme-opt]').forEach((b) => {
     b.onclick = () => {
       p.theme = b.dataset.themeOpt;
@@ -3269,12 +3945,12 @@ function Device() {
     };
   });
   $('#p-logout')?.addEventListener('click', () => signOut());
-  main.querySelectorAll('[data-units-opt]').forEach((b) => {
+  main.querySelectorAll('[data-powerUnits-opt]').forEach((b) => {
     b.onclick = () => {
-      p.powerUnits = b.dataset.unitsOpt;
+      p.powerUnits = b.getAttribute('data-powerUnits-opt');
       setPowerUnits(p.powerUnits);
       savePrefs();
-      main.querySelectorAll('[data-units-opt]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      main.querySelectorAll('[data-powerUnits-opt]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
       update();
     };
   });
@@ -3296,25 +3972,25 @@ function Device() {
     const r = state.live?.readings || [];
     const pick = (re) => r.find((x) => re.test(x.title))?.val;
     const rows = [
-      ['Name', dev.alias],
+      ['Name', state.api.mode === 'demo' ? t('Home inverter (demo)') : dev.alias],
       ['Serial number', dev.sn],
       ['Datalogger PN', dev.pn],
-      ['Model', pick(/machine type|model/i)],
+      ['Model', pick(/machine type|model/i) && tv(pick(/machine type|model/i))],
       ['Rated power', pick(/(nominal|nonimal|rated) output active power/i) ? `${pick(/(nominal|nonimal|rated) output active power/i)} W` : null],
       ['Battery system', pick(/rated battery voltage/i) ? `${pick(/rated battery voltage/i)} V` : null],
       ['Firmware', [pick(/main cpu/i), pick(/secondary cpu/i)].filter(Boolean).join(' / ') || null],
       ['Device code', dev.devcode],
-      ['Inverter clock', parseLocal(state.live?.time)?.toLocaleString() ?? null],
-      ['Last new reading', state.seenAt ? `${new Date(state.seenAt).toLocaleTimeString()} on this device` : null],
-      ['Data source', state.api.mode === 'demo' ? 'Simulated in this browser' : 'WatchPower cloud'],
+      ['Inverter clock', parseLocal(state.live?.time)?.toLocaleString(locale()) ?? null],
+      ['Last new reading', state.seenAt ? t('{time} on this device', { time: new Date(state.seenAt).toLocaleTimeString(locale()) }) : null],
+      ['Data source', t(state.api.mode === 'demo' ? 'Simulated in this browser' : 'WatchPower cloud')],
     ].filter(([, v]) => v !== undefined && v !== null && v !== '');
-    $('#d-info').innerHTML = rows.map(([k, v]) => `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+    $('#d-info').innerHTML = rows.map(([k, v]) => `<div class="kv"><dt>${esc(t(k))}</dt><dd>${esc(v)}</dd></div>`).join('');
 
     const q = $('#r-search').value.trim().toLowerCase();
-    const list = r.filter((x) => !q || x.title.toLowerCase().includes(q));
+    const list = r.filter((x) => !q || x.title.toLowerCase().includes(q) || tn(x.title).toLowerCase().includes(q));
     $('#r-table').innerHTML = list.length
-      ? `<table><thead><tr><th>Reading</th><th>Value</th></tr></thead><tbody>${list.map((x) => `<tr><td>${esc(x.title)}</td><td class="num">${esc(x.val)}${x.unit ? ` ${esc(x.unit)}` : ''}</td></tr>`).join('')}</tbody></table>`
-      : emptyHTML(r.length ? 'No readings match' : 'No readings yet', r.length ? 'Try a different word.' : 'They appear once the inverter reports.');
+      ? `<table><thead><tr><th>${t('Reading')}</th><th>${t('Value')}</th></tr></thead><tbody>${list.map((x) => `<tr><td>${esc(tn(x.title))}</td><td class="num">${esc(bidi(`${tv(x.val)}${x.unit ? ` ${x.unit}` : ''}`))}</td></tr>`).join('')}</tbody></table>`
+      : emptyHTML(t(r.length ? 'No readings match' : 'No readings yet'), t(r.length ? 'Try a different word.' : 'They appear once the inverter reports.'));
   }
   update();
   return { update };
@@ -3324,55 +4000,55 @@ function Device() {
 function renderLogin({ message = '', username = '' } = {}) {
   document.querySelector('.tabs').hidden = true;
   $('#freshness').hidden = true;
-  $('#deviceName').textContent = 'Inverter Console';
-  $('#deviceSub').textContent = 'For WatchPower inverters';
-  document.title = 'Sign in | Inverter Console';
+  $('#deviceName').textContent = t('Inverter Console');
+  $('#deviceSub').textContent = t('For WatchPower inverters');
+  document.title = `${t('Sign in')} | ${t('Inverter Console')}`;
   const prev = savedAccount();
   const api = prev?.api && prev.api !== DEFAULT_API ? prev.api : '';
   main.innerHTML = `
     <section class="login" aria-labelledby="login-title">
       <form id="login-form" class="panel login-card" novalidate>
         <div class="login-head">
-          <h1 id="login-title">Sign in with your WatchPower account</h1>
-          <p class="muted">Use the same username and password as the WatchPower app.</p>
+          <h1 id="login-title">${t('Sign in with your WatchPower account')}</h1>
+          <p class="muted">${t('Use the same username and password as the WatchPower app.')}</p>
         </div>
         <div class="field">
-          <label for="l-user">Username</label>
-          <input class="input" id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(username || prev?.username || '')}">
+          <label for="l-user">${t('Username')}</label>
+          <input class="input" id="l-user" name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(username || prev?.username || '')}">
         </div>
         <div class="field">
-          <label for="l-pw">Password</label>
+          <label for="l-pw">${t('Password')}</label>
           <div class="pw-wrap">
-            <input class="input" id="l-pw" name="password" type="password" autocomplete="current-password" required>
-            <button class="btn ghost pw-toggle" type="button" id="l-show" aria-controls="l-pw" aria-pressed="false">Show</button>
+            <input class="input" id="l-pw" name="password" dir="ltr" type="password" autocomplete="current-password" required>
+            <button class="btn ghost pw-toggle" type="button" id="l-show" aria-controls="l-pw" aria-pressed="false">${t('Show')}</button>
           </div>
         </div>
         <label class="check" ${canRemember ? '' : 'hidden'}>
           <input type="checkbox" id="l-remember" ${prev?.remembered !== false ? 'checked' : ''}>
-          <span><strong>Remember me on this device</strong><span class="hint">Keeps you signed in. Your password is stored only as a scrambled hash. Leave this off on a shared computer.</span></span>
+          <span><strong>${t('Remember me on this device')}</strong><span class="hint">${t('Keeps you signed in. Your password is stored only as a scrambled hash. Leave this off on a shared computer.')}</span></span>
         </label>
         <details class="advanced" ${api ? 'open' : ''}>
-          <summary>Connection settings</summary>
+          <summary>${t('Connection settings')}</summary>
           <div class="field">
-            <label for="l-api">Cloud address</label>
-            <input class="input" id="l-api" type="url" inputmode="url" spellcheck="false" placeholder="${esc(DEFAULT_API)}" value="${esc(api)}">
-            <span class="hint">Leave empty unless your account lives on a different WatchPower server.</span>
+            <label for="l-api">${t('Cloud address')}</label>
+            <input class="input" id="l-api" type="url" dir="ltr" inputmode="url" spellcheck="false" placeholder="${esc(DEFAULT_API)}" value="${esc(api)}">
+            <span class="hint">${t('Leave empty unless your account lives on a different WatchPower server.')}</span>
           </div>
         </details>
         <p class="error" id="l-err" role="alert">${esc(message)}</p>
         <div class="netfail" id="l-help" hidden></div>
-        <button class="btn primary wide" type="submit" id="l-go">Sign in</button>
-        <div class="or" aria-hidden="true"><span>or</span></div>
-        <button class="btn wide" type="button" id="l-demo">Explore with demo data</button>
+        <button class="btn primary wide" type="submit" id="l-go">${t('Sign in')}</button>
+        <div class="or" aria-hidden="true"><span>${t('or')}</span></div>
+        <button class="btn wide" type="button" id="l-demo">${t('Explore with demo data')}</button>
       </form>
-      <p class="login-foot">Your login goes straight from this browser to the WatchPower cloud. This page has no server of its own.</p>
+      <p class="login-foot">${t('Your login goes straight from this browser to the WatchPower cloud. This page has no server of its own.')}</p>
     </section>`;
   const user = $('#l-user'), pw = $('#l-pw'), err = $('#l-err'), go = $('#l-go');
   (user.value ? pw : user).focus();
   $('#l-show').onclick = (e) => {
     const show = pw.type === 'password';
     pw.type = show ? 'text' : 'password';
-    e.currentTarget.textContent = show ? 'Hide' : 'Show';
+    e.currentTarget.textContent = t(show ? 'Hide' : 'Show');
     e.currentTarget.setAttribute('aria-pressed', String(show));
   };
   $('#l-demo').onclick = () => {
@@ -3383,12 +4059,12 @@ function renderLogin({ message = '', username = '' } = {}) {
   $('#login-form').onsubmit = async (e) => {
     e.preventDefault();
     err.textContent = '';
-    if (!user.value.trim()) return (err.textContent = 'Enter your WatchPower username.'), user.focus();
-    if (!pw.value) return (err.textContent = 'Enter your password.'), pw.focus();
+    if (!user.value.trim()) return (err.textContent = t('Enter your WatchPower username.')), user.focus();
+    if (!pw.value) return (err.textContent = t('Enter your password.')), pw.focus();
     go.disabled = true;
-    go.textContent = 'Signing in…';
+    go.textContent = t('Signing in…');
     $('#l-help').hidden = true;
-    const slow = setTimeout(() => (go.textContent = 'Still connecting to the WatchPower cloud…'), 6000);
+    const slow = setTimeout(() => (go.textContent = t('Still connecting to the WatchPower cloud…')), 6000);
     try {
       state.api = await signIn({ username: user.value, password: pw.value, remember: $('#l-remember').checked, api: $('#l-api').value });
       pw.value = '';
@@ -3401,8 +4077,8 @@ function renderLogin({ message = '', username = '' } = {}) {
         help.hidden = false;
       }
       go.disabled = false;
-      go.textContent = 'Sign in';
-      (ex.kind === 'auth' && /password/i.test(ex.message) ? pw : user).focus();
+      go.textContent = t('Sign in');
+      (ex.kind === 'auth' && ex.code === 0x0010 ? pw : user).focus();
     } finally {
       clearTimeout(slow);
     }
@@ -3410,24 +4086,25 @@ function renderLogin({ message = '', username = '' } = {}) {
 }
 
 function netHelpHTML(api) {
-  return `<p><strong>Your phone or computer couldn't reach the WatchPower cloud.</strong> It's in Hong Kong, and some networks and VPNs block or stall secure connections to it. Things to try:</p>
+  const link = `<a href="${esc(testUrl(api))}" target="_blank" rel="noopener">${t('Test the connection')}</a>`;
+  return `<p><strong>${t("Your phone or computer couldn't reach the WatchPower cloud.")}</strong> ${t("It's in Hong Kong, and some networks and VPNs block or stall secure connections to it. Things to try:")}</p>
     <ul>
-      <li>Turn off your VPN, or exclude this site from it, then sign in again.</li>
-      <li>Switch between Wi-Fi and mobile data.</li>
-      <li><a href="${esc(testUrl(api))}" target="_blank" rel="noopener">Test the connection</a>. This opens the cloud in a new tab. If you see a short line of text starting with <code>{"err"</code>, this browser can reach it, so try signing in again. If the tab keeps loading or shows an error, something on your network is blocking it.</li>
+      <li>${t('Turn off your VPN, or exclude this site from it, then sign in again.')}</li>
+      <li>${t('Switch between Wi-Fi and mobile data.')}</li>
+      <li>${t('{link}. This opens the cloud in a new tab. If you see a short line of text starting with {code}, this browser can reach it, so try signing in again. If the tab keeps loading or shows an error, something on your network is blocking it.', { link, code: '<code dir="ltr">{"err"</code>' })}</li>
     </ul>`;
 }
 
 function showFatal(err) {
-  main.innerHTML = `<section class="panel">${emptyHTML("Couldn't connect to your inverter", err.message, '<div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" type="button" id="f-retry">Try again</button><button class="btn" type="button" id="f-out">Sign out</button></div>')}</section>`;
+  main.innerHTML = `<section class="panel">${emptyHTML(t("Couldn't connect to your inverter"), err.message, `<div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" type="button" id="f-retry">${t('Try again')}</button><button class="btn" type="button" id="f-out">${t('Sign out')}</button></div>`)}</section>`;
   $('#f-retry').onclick = () => start();
   $('#f-out').onclick = () => signOut();
   $('#freshness').dataset.state = 'error';
-  $('#freshnessText').textContent = 'Offline';
+  $('#freshnessText').textContent = t('Offline');
 }
 
 // ---------------------------------------------------------------- dialog & toasts
-function confirmDialog({ title, body, okText = 'Apply', danger = false }) {
+function confirmDialog({ title, body, okText = t('Apply'), danger = false }) {
   const dlg = $('#confirm');
   $('#confirmTitle').textContent = title;
   $('#confirmBody').innerHTML = body;
@@ -3443,11 +4120,11 @@ function confirmDialog({ title, body, okText = 'Apply', danger = false }) {
 }
 
 function toast(msg, kind = 'ok') {
-  const t = document.createElement('div');
-  t.className = `toast ${kind === 'bad' ? 'bad' : ''}`;
-  t.innerHTML = `${kind === 'bad' ? ICON.alert : ICON.check}<span>${esc(msg)}</span>`;
-  $('#toasts').append(t);
-  setTimeout(() => t.remove(), kind === 'bad' ? 7000 : 4000);
+  const el = document.createElement('div');
+  el.className = `toast ${kind === 'bad' ? 'bad' : ''}`;
+  el.innerHTML = `${kind === 'bad' ? ICON.alert : ICON.check}<span>${esc(msg)}</span>`;
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), kind === 'bad' ? 7000 : 4000);
 }
 
 return {  };

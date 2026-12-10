@@ -4,6 +4,7 @@
 import { CloudClient, CloudError, DEFAULT_API, hashPassword, testUrl } from './cloud.js';
 import { buildLive, buildDay } from './normalize.js';
 import { DemoApi } from './demo.js';
+import { t } from './i18n.js';
 
 export { CloudError };
 
@@ -88,7 +89,7 @@ class CloudApi {
   }
   async _device(sn) {
     const list = await this.devices();
-    if (!list.length) throw new CloudError('No inverter is registered on this WatchPower account. Add it in the WatchPower app first.');
+    if (!list.length) throw new CloudError(t('No inverter is registered on this WatchPower account. Add it in the WatchPower app first.'));
     return list.find((d) => d.sn === sn) || list[0];
   }
   async live(sn) {
@@ -116,9 +117,9 @@ class CloudApi {
     const dev = await this._device(sn);
     const { fields } = await this.settings(sn);
     const field = fields.find((f) => f.id === id);
-    if (!field) throw new CloudError('This inverter does not offer that setting.');
+    if (!field) throw new CloudError(t('This inverter does not offer that setting.'));
     if (field.options && !field.options.some((o) => o.key === String(val))) {
-      throw new CloudError(`"${val}" is not an allowed value for ${field.name}.`);
+      throw new CloudError(t('"{v}" is not an allowed value for {name}.', { v: val, name: field.name }));
     }
     await this.client.setControl(dev, id, String(val));
     this.cache.delete(`live:${dev.sn}`);

@@ -7,6 +7,7 @@
 // Only sha1(password) is ever needed, so that is all this app keeps.
 
 import { sha1 } from './sha1.js';
+import { t } from './i18n.js';
 
 export const DEFAULT_API = 'https://android.shinemonitor.com/public/';
 
@@ -74,19 +75,19 @@ export class CloudClient {
     } catch (err) {
       throw new CloudError(
         err.name === 'AbortError'
-          ? `The WatchPower cloud (${host}) didn't answer in time.`
-          : `Couldn't connect to the WatchPower cloud (${host}).`,
+          ? t("The WatchPower cloud ({host}) didn't answer in time.", { host })
+          : t("Couldn't connect to the WatchPower cloud ({host}).", { host }),
         undefined,
         'network',
       );
     } finally {
       clearTimeout(timer);
     }
-    if (!res.ok) throw new CloudError(`The WatchPower cloud returned an error (HTTP ${res.status}).`, res.status, 'network');
+    if (!res.ok) throw new CloudError(t('The WatchPower cloud returned an error (HTTP {s}).', { s: res.status }), res.status, 'network');
     try {
       return await res.json();
     } catch {
-      throw new CloudError('The WatchPower cloud sent an unreadable answer.', undefined, 'network');
+      throw new CloudError(t('The WatchPower cloud sent an unreadable answer.'), undefined, 'network');
     }
   }
 
@@ -101,12 +102,12 @@ export class CloudClient {
       if (data.err !== 0 || !data.dat?.token) {
         const msg =
           data.err === 0x0105
-            ? 'No WatchPower account uses that username.'
+            ? t('No WatchPower account uses that username.')
             : data.err === 0x0010
-              ? "That password doesn't match this WatchPower account."
+              ? t("That password doesn't match this WatchPower account.")
               : data.err === 0x0019
-                ? 'This WatchPower account is locked. Unlock it in the WatchPower app.'
-                : `WatchPower refused the sign-in (${data.desc || data.err}).`;
+                ? t('This WatchPower account is locked. Unlock it in the WatchPower app.')
+                : t('WatchPower refused the sign-in ({d}).', { d: data.desc || data.err });
         throw new CloudError(msg, data.err, 'auth');
       }
       this.session = {

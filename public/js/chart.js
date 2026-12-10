@@ -4,6 +4,7 @@
 //   All charts in a group share the zoom. Touch: drag sideways (vertical swipes still scroll).
 // - Series can be hidden; the y-axis then rescales to what is left.
 import { esc, parseLocal, isNum, powerText } from './format.js';
+import { t, isRTL } from './i18n.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const bus = new EventTarget();
@@ -74,7 +75,7 @@ export function lineChart(host, opts) {
   tip.hidden = true;
   const svg = el('svg', { role: 'img' });
   host.append(svg, tip);
-  svg.setAttribute('aria-label', `${opts.series.map((s) => s.label).join(', ')} across ${opts.date}`);
+  svg.setAttribute('aria-label', t('{series} on {date}', { series: opts.series.map((s) => s.label).join(isRTL() ? '، ' : ', '), date: opts.date }));
 
   const dayStart = parseLocal(`${opts.date}T00:00:00`).getTime();
   const DAY = 24 * 3600 * 1000;
@@ -169,7 +170,7 @@ export function lineChart(host, opts) {
     }
     if (!any) {
       el('text', { class: 'tick', x: m.l + iw / 2, y: m.t + ih / 2, 'text-anchor': 'middle' }, svg).textContent =
-        series.length ? 'No readings in this time range' : 'All lines are hidden';
+        series.length ? t('No readings in this time range') : t('All lines are hidden');
     }
 
     // Hover + selection layer
