@@ -35,7 +35,46 @@ export function ago(date) {
 
 export const parseLocal = (s) => (s ? new Date(String(s).replace(' ', 'T')) : null);
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const hm = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+// ---- time of day: 24-hour (13:45) or 12-hour (1:45 PM / 1:45 م) ----
+let clock24 = true;
+export const setClockFormat = (c) => (clock24 = c !== '12');
+/** The user's device default, used until they pick one. */
+export const deviceClockFormat = () => {
+  try {
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12 ? '12' : '24';
+  } catch {
+    return '24';
+  }
+};
+const pad = (n) => String(n).padStart(2, '0');
+// Arabic 12-hour times read right to left ("4:55 ص" shows as on Arabic phones), so they're
+// isolated as a right-to-left unit; that also keeps them intact inside left-to-right charts.
+const iso12 = (s) => (isRTL() ? `\u2067${s}\u2069` : s);
+const ampm = (h) => (h % 24 < 12 ? (isRTL() ? 'ص' : 'AM') : isRTL() ? 'م' : 'PM');
+/** Hours 0–24 and minutes as text, e.g. "13:45" or "1:45 PM". */
+export function hm(h, m = 0) {
+  if (clock24) return `${pad(h)}:${pad(m)}`;
+  const h12 = h % 12 || 12;
+  return iso12(`${h12}:${pad(m)} ${ampm(h)}`);
+}
+/** A fraction of the day (0 = midnight, 1 = the next midnight) as a time. */
+export function timeOfDay(f) {
+  const mins = Math.round(f * 1440);
+  return hm(Math.floor(mins / 60), mins % 60);
+}
+/** Short axis label: "06:00" or "6 AM". */
+export function axisTime(f) {
+  const mins = Math.round(f * 1440);
+  const h = Math.floor(mins / 60), m = mins % 60;
+  if (clock24 || m) return hm(h, m);
+  return iso12(`${h % 12 || 12} ${ampm(h)}`);
+}
+/** The time part of a "yyyy-mm-ddTHH:MM:SS" reading timestamp. */
+export const stampTime = (t) => hm(Number(t.slice(11, 13)), Number(t.slice(14, 16)));
+/** A Date's time, or date and time, in the chosen format. */
+export const clockTime = (d) => d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: !clock24 });
+export const clockDateTime = (d) =>
+  d.toLocaleString(locale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: !clock24 });
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

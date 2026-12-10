@@ -28,6 +28,8 @@ talks directly to the WatchPower cloud, so there is no server to set up.
 - **English and Arabic**: switch language with the **ع / EN** button at the top. Arabic uses a
   right-to-left layout with natural phrasing, including inverter setting names and statuses.
   Charts and the power diagram keep time and layout left to right.
+- **12-hour or 24-hour time**: choose under Device → Preferences → *Time format*. It starts with
+  your phone's own setting.
 - **Light and dark mode**: switch with the sun/moon button at the top, or choose *Match device*
   under Device → Preferences.
 - **Works on phones**: a bottom tab bar, a dark mode, and you can add it to your home screen.

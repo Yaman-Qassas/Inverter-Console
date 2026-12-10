@@ -1,7 +1,8 @@
 import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } from './api.js';
-import { lineChart, getZoom, setZoom, onZoom, redrawCharts, formatDayFraction } from './chart.js';
+import { lineChart, getZoom, setZoom, onZoom, redrawCharts } from './chart.js';
+const formatDayFraction = timeOfDay;
 import { gridTimeline, gridStreak, GRID_ON_VOLTS } from './grid.js';
-import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi } from './format.js';
+import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime } from './format.js';
 import { t, tn, tv, setLang, getLang, isRTL, locale } from './i18n.js';
 
 // ---------------------------------------------------------------- state
@@ -38,6 +39,7 @@ const state = {
 };
 let view = null; // { name, update?, destroy? }
 setPowerUnits(state.prefs.powerUnits);
+setClockFormat(state.prefs.clock);
 setLang(state.prefs.lang);
 const STALE_MS = 20 * 60_000; // ~4 missed uploads
 
@@ -74,7 +76,7 @@ function deviceToday() {
 let pollTimer = null;
 
 function loadPrefs() {
-  const d = { batteryKwh: null, refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [], lang: /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' };
+  const d = { batteryKwh: null, refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [], clock: deviceClockFormat(), lang: /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' };
   try {
     return { ...d, ...JSON.parse(store.get('wpc.prefs') || '{}') };
   } catch {
@@ -210,7 +212,7 @@ function setFreshness() {
   text.textContent = at ? t('Updated {ago}', { ago: ago(at) }) : t('Live');
   const clock = parseLocal(state.live?.time);
   btn.title = at
-    ? [t('New readings arrived at {time}.', { time: at.toLocaleTimeString(locale()) }), clock ? t('Inverter clock: {clock}.', { clock: clock.toLocaleString(locale()) }) : '', t('Click to refresh.')].filter(Boolean).join(' ')
+    ? [t('New readings arrived at {time}.', { time: clockTime(at) }), clock ? t('Inverter clock: {clock}.', { clock: clockDateTime(clock) }) : '', t('Click to refresh.')].filter(Boolean).join(' ')
     : t('Refresh now');
 }
 setInterval(setFreshness, 30_000);
@@ -445,14 +447,19 @@ function wireLegend(root) {
 const RANGES = [
   { id: 'day', label: 'Whole day', range: [0, 1] },
   { id: 'last3', label: 'Last 3 h' },
-  { id: 'night', label: '00–06', range: [0, 0.25] },
-  { id: 'morning', label: '06–12', range: [0.25, 0.5] },
-  { id: 'afternoon', label: '12–18', range: [0.5, 0.75] },
-  { id: 'evening', label: '18–24', range: [0.75, 1] },
+  { id: 'night', range: [0, 0.25] },
+  { id: 'morning', range: [0.25, 0.5] },
+  { id: 'afternoon', range: [0.5, 0.75] },
+  { id: 'evening', range: [0.75, 1] },
 ];
+/** "06–12" in 24-hour time; "6 AM–12 PM" in 12-hour time. */
+function rangeLabel([a, b]) {
+  if (state.prefs.clock !== '12') return `${String(a * 24).padStart(2, '0')}–${String(b * 24).padStart(2, '0')}`;
+  return `${axisTime(a)}–${axisTime(b)}`;
+}
 function zoomBarHTML(group) {
   return `<div class="zoombar" data-group="${group}">
-    <div class="zoom-chips" role="group" aria-label="${t('Time range')}">${RANGES.map((r) => `<button type="button" class="chip" data-range="${r.id}" aria-pressed="false">${t(r.label)}</button>`).join('')}</div>
+    <div class="zoom-chips" role="group" aria-label="${t('Time range')}">${RANGES.map((r) => `<button type="button" class="chip" data-range="${r.id}" aria-pressed="false">${r.label ? t(r.label) : rangeLabel(r.range)}</button>`).join('')}</div>
     <span class="zoom-note" aria-live="polite"></span>
   </div>`;
 }
@@ -566,7 +573,7 @@ function gridPanelHTML(g, { isToday, zoomGroup }) {
     ? tl.outages
         .map((o) => {
           const h = (o.to - o.from) * 24;
-          return `<li><span class="when num" dir="ltr">${formatDayFraction(o.from)} – ${o.ongoing ? t('now') : formatDayFraction(o.to)}</span>
+          return `<li><span class="when num">${formatDayFraction(o.from)} – ${o.ongoing ? t('now') : formatDayFraction(o.to)}</span>
             <span class="dur num">${o.ongoing ? t('{d} so far', { d: hoursText(h) }) : hoursText(h)}</span>
             <button type="button" class="linkbtn" data-zoom-outage="${o.from},${o.to}">${t('Show on chart')}</button></li>`;
         })
@@ -584,7 +591,7 @@ function gridPanelHTML(g, { isToday, zoomGroup }) {
     </div>
     <div class="timeline" role="img" aria-label="${esc(t('Grid on {on}, out {off}, {n} outages', { on: duration(tl.on), off: duration(tl.off), n: tl.outages.length }))}">
       <div class="tl-track">${tl.segs.map(seg).join('')}${isToday && nowF < 1 ? `<span class="tl-now" style="left:${(nowF * 100).toFixed(3)}%"></span>` : ''}</div>
-      <div class="tl-axis" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+      <div class="tl-axis" aria-hidden="true">${[0, 0.25, 0.5, 0.75, 1].map((f) => `<span>${axisTime(f)}</span>`).join('')}</div>
     </div>
     <div class="tl-legend" aria-hidden="true"><span><i class="tl-key on"></i>${t('On|legend')}</span><span><i class="tl-key off"></i>${t('Out|legend')}</span><span><i class="tl-key unknown"></i>${t('No data')}</span></div>
     <h3 class="outage-title">${t('Outages|heading')}</h3>
@@ -730,8 +737,8 @@ function Overview() {
     const peak = peakOf('pv'), peakLoad = peakOf('load'), peakGrid = peakOf('grid');
     const share = home > 0 ? Math.max(0, Math.min(100, Math.round((1 - grid / home) * 100))) : null;
     box.innerHTML = `
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar made')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak && peak.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: peak.t.slice(11, 16) }) : t('No sun yet today')}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home used')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${peakLoad ? t('Peak {p} at {time}', { p: powerText(peakLoad.load), time: peakLoad.t.slice(11, 16) }) : t('Since midnight')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar made')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak && peak.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: stampTime(peak.t) }) : t('No sun yet today')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home used')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${peakLoad ? t('Peak {p} at {time}', { p: powerText(peakLoad.load), time: stampTime(peakLoad.t) }) : t('Since midnight')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? t('Peak {p} (estimated)', { p: powerText(peakGrid.grid) }) : t('Estimated from readings')}</span></div>
       <div><span class="stat-label">${t('Self-powered')}</span><span class="stat-value">${share ?? '–'}<small>%</small></span><span class="stat-note">${t("Of today's use from sun and battery")}</span></div>`;
 
@@ -928,7 +935,7 @@ function History(params) {
     for (const p of pts) if (isNum(p.pv) && (!peak || p.pv > peak.pv)) peak = p;
     const socs = pts.map((p) => p.soc).filter(isNum);
     $('#h-totals').innerHTML = `
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar made')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak?.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: peak.t.slice(11, 16) }) : t('No solar recorded')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar made')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak?.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: stampTime(peak.t) }) : t('No solar recorded')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home used')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${t('{n} readings', { n: pts.length })}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${t('Estimated')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery range')}</span><span class="stat-value" dir="ltr">${socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}` : '–'}<small>%</small></span><span class="stat-note">${t('Self-powered {pct}', { pct: bidi(`${share ?? '–'}%`) })}</span></div>`;
@@ -964,7 +971,7 @@ function History(params) {
     tw.hidden = !showTable;
     if (showTable) {
       $('#h-tbl').innerHTML = `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t('Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
-        .map((p) => `<tr><td>${p.t.slice(11, 16)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td dir="ltr">${powerText(p.bp, { signed: true })}</td></tr>`)
+        .map((p) => `<tr><td>${stampTime(p.t)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td dir="ltr">${powerText(p.bp, { signed: true })}</td></tr>`)
         .join('')}</tbody></table>`;
     }
   }
@@ -1300,6 +1307,16 @@ function Device() {
             ${radios('theme', 'p-theme-l', [['system', t('Match device')], ['light', t('Light')], ['dark', t('Dark')]], 3)}
           </div>
           <div class="field">
+            <span id="p-clock-l" style="font-weight:500">${t('Time format')}</span>
+            ${radios('clock', 'p-clock-l', [['24', t('24-hour')], ['12', t('12-hour')]].map(([v, title]) => {
+              const was = state.prefs.clock;
+              setClockFormat(v);
+              const ex = timeOfDay(13.75 / 24);
+              setClockFormat(was);
+              return [v, title, ex];
+            }), 2)}
+          </div>
+          <div class="field">
             <label for="p-kwh">${t('Battery size')}</label>
             <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="10.2"><span class="muted">kWh</span></div>
             <span class="hint">${t('Used to estimate how long the battery will last. A 48 V, 200 Ah bank is about 10.2 kWh.')}</span>
@@ -1342,6 +1359,16 @@ function Device() {
     savePrefs();
     schedule();
   };
+  main.querySelectorAll('[data-clock-opt]').forEach((b) => {
+    b.onclick = () => {
+      p.clock = b.dataset.clockOpt;
+      setClockFormat(p.clock);
+      savePrefs();
+      main.querySelectorAll('[data-clock-opt]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      setFreshness();
+      update();
+    };
+  });
   main.querySelectorAll('[data-lang-opt]').forEach((b) => {
     b.onclick = () => b.dataset.langOpt !== getLang() && switchLang(b.dataset.langOpt);
   });
@@ -1389,8 +1416,8 @@ function Device() {
       ['Battery system', pick(/rated battery voltage/i) ? `${pick(/rated battery voltage/i)} V` : null],
       ['Firmware', [pick(/main cpu/i), pick(/secondary cpu/i)].filter(Boolean).join(' / ') || null],
       ['Device code', dev.devcode],
-      ['Inverter clock', parseLocal(state.live?.time)?.toLocaleString(locale()) ?? null],
-      ['Last new reading', state.seenAt ? t('{time} on this device', { time: new Date(state.seenAt).toLocaleTimeString(locale()) }) : null],
+      ['Inverter clock', state.live?.time ? clockDateTime(parseLocal(state.live.time)) : null],
+      ['Last new reading', state.seenAt ? t('{time} on this device', { time: clockTime(new Date(state.seenAt)) }) : null],
       ['Data source', t(state.api.mode === 'demo' ? 'Simulated in this browser' : 'WatchPower cloud')],
     ].filter(([, v]) => v !== undefined && v !== null && v !== '');
     $('#d-info').innerHTML = rows.map(([k, v]) => `<div class="kv"><dt>${esc(t(k))}</dt><dd>${esc(v)}</dd></div>`).join('');

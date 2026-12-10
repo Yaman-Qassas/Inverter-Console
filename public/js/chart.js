@@ -3,7 +3,7 @@
 // - Drag across a chart to zoom to that time range; double-click to reset.
 //   All charts in a group share the zoom. Touch: drag sideways (vertical swipes still scroll).
 // - Series can be hidden; the y-axis then rescales to what is left.
-import { esc, parseLocal, isNum, powerText } from './format.js';
+import { esc, parseLocal, isNum, powerText, timeOfDay, axisTime, stampTime } from './format.js';
 import { t, isRTL } from './i18n.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -55,11 +55,7 @@ function el(name, attrs = {}, parent) {
   if (parent) parent.appendChild(n);
   return n;
 }
-const hhmm = (f) => {
-  const mins = Math.round(f * 24 * 60);
-  return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-};
-export const formatDayFraction = hhmm;
+export const formatDayFraction = timeOfDay;
 
 /**
  * @param {HTMLElement} host
@@ -137,7 +133,7 @@ export function lineChart(host, opts) {
     for (let f = Math.ceil(z.from / stepF - 1e-9) * stepF; f <= z.to + 1e-9; f += stepF) {
       const px = x(f);
       const anchor = px - m.l < 20 ? 'start' : m.l + iw - px < 20 ? 'end' : 'middle';
-      el('text', { class: 'tick', x: px, y: H - 6, 'text-anchor': anchor }, svg).textContent = hhmm(f);
+      el('text', { class: 'tick', x: px, y: H - 6, 'text-anchor': anchor }, svg).textContent = axisTime(f);
     }
 
     const plot = el('g', { 'clip-path': `url(#${clipId})` }, svg);
@@ -263,7 +259,7 @@ export function lineChart(host, opts) {
       .sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity))
       .map(({ s, v }) => `<div class="row"><span><i class="swatch" style="--c:${s.color}"></i>${esc(s.label)}</span><span class="num">${isNum(v) ? esc(opts.fmt(v)) : '–'}</span></div>`)
       .join('');
-    tip.innerHTML = `<b>${esc(p.t.slice(11, 16))}</b>${rows}`;
+    tip.innerHTML = `<b>${esc(stampTime(p.t))}</b>${rows}`;
     tip.hidden = false;
     tip.style.top = `${layout.m.t}px`;
     tip.style.left = `${px}px`;
