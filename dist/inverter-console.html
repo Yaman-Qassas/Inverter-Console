@@ -818,10 +818,11 @@ const AR = {
   'Refresh now': 'حدّث الآن',
   'New readings arrived at {time}.': 'وصلت قراءات جديدة الساعة {time}.',
   'Inverter clock: {clock}.': 'ساعة الإنفرتر: {clock}.',
-  'Corrected reading time is {clock}.': 'وقت القراءة بعد التصحيح هو {clock}.',
+  'Reading time on this device is {clock}.': 'وقت القراءة على هذا الجهاز هو {clock}.',
+  'Advanced clock settings': 'إعدادات الساعة المتقدمة',
   'Reading clock correction (hours)': 'تصحيح وقت القراءة (بالساعات)',
-  'If readings appear 5 hours too old, enter 5. If they appear 5 hours too new, enter −5. Enter 0 to use the reported clock. This is saved for the selected inverter in this browser.':
-    'إذا بدت القراءات أقدم بخمس ساعات، أدخل 5. وإذا بدت أحدث بخمس ساعات، أدخل ‎−5. أدخل 0 لاستخدام الوقت الوارد من الإنفرتر. يُحفظ التصحيح للإنفرتر المحدد في هذا المتصفح.',
+  'Leave this at 0 to use the inverter’s timezone automatically. A manual correction is saved for the selected inverter in this browser.':
+    'اترك القيمة 0 لاستخدام المنطقة الزمنية للإنفرتر تلقائيًا. يُحفظ أي تصحيح يدوي للإنفرتر المحدد في هذا المتصفح.',
   'Reading clock correction saved.': 'تم حفظ تصحيح وقت القراءة.',
   'Click to refresh.': 'اضغط للتحديث.',
   'Switch to dark mode': 'التبديل إلى الوضع الداكن',
@@ -1379,11 +1380,26 @@ function normalizeReadingTime(raw) {
   return text.replace(' ', 'T');
 }
 
-function readingAge(time, firstSeen, { now = Date.now(), correctionHours = 0 } = {}) {
+const isReadingWallTime = (time) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(time || '');
+
+function looksLikeLocalTimeInUtc(time, offsetSeconds, firstSeen, now = Date.now()) {
+  if (!time?.endsWith('Z') || !offsetSeconds || !isNum(firstSeen)) return false;
+  const timestamp = Date.parse(time);
+  const rawAge = firstSeen - timestamp;
+  const plantAge = rawAge + offsetSeconds * 1000;
+  const uploadWindow = 10 * 60_000;
+  // This only identifies a candidate. The cloud must also confirm the inverter is reporting.
+  return Math.abs(rawAge) > 2 * uploadWindow && plantAge >= 0 && plantAge <= uploadWindow && now - firstSeen <= uploadWindow;
+}
+
+function readingAge(time, firstSeen, { now = Date.now(), correctionHours = 0, offsetSeconds = null } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time || '')) return null;
-  const stamp = parseLocal(time).getTime() + correctionHours * 3600_000;
+  const useInverterZone = !correctionHours && isNum(offsetSeconds) && isReadingWallTime(time);
+  const stamp = useInverterZone
+    ? Date.parse(`${time}Z`) - offsetSeconds * 1000
+    : parseLocal(time).getTime() + correctionHours * 3600_000;
   if (!isNum(stamp) || stamp > now) return null;
-  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
+  const hasZone = useInverterZone || /(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
   // A large difference at first observation may be a clock or timezone mismatch.
   if (!hasZone && !correctionHours && (stamp > firstSeen || firstSeen - stamp > 45 * 60_000)) return null;
   return { date: new Date(stamp), approximate: !hasZone || correctionHours !== 0 };
@@ -1452,7 +1468,7 @@ function energySummary(points, key, time = (p) => parseLocal(p.t)) {
   return { kwh: wh / 1000, hours };
 }
 
-return { bidi, isNum, setPowerUnits, power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, normalizeReadingTime, readingAge, setClockFormat, deviceClockFormat, hm, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, esc, integrate, energySummary };
+return { bidi, isNum, setPowerUnits, power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, normalizeReadingTime, isReadingWallTime, looksLikeLocalTimeInUtc, readingAge, setClockFormat, deviceClockFormat, hm, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, esc, integrate, energySummary };
 })();
 
 __m['cloud.js'] = (() => {
@@ -1491,6 +1507,13 @@ class CloudError extends Error {
 }
 
 const enc = (v) => encodeURIComponent(String(v)).replace(/%20/g, '+');
+
+// WatchPower collector and plant metadata report timezone in seconds east of UTC.
+function parseTimezoneOffset(value) {
+  if (!/^-?\d+$/.test(value ?? '')) return null;
+  const seconds = Number(value);
+  return Math.abs(seconds) <= 14 * 3600 && seconds % 60 === 0 ? seconds : null;
+}
 
 function hashPassword(password) {
   return sha1(password);
@@ -1628,7 +1651,48 @@ class CloudClient {
       devaddr: Number(d.devaddr),
       alias: d.devalias || d.alias || d.sn,
       plant: d.pname || d.plantName || null,
+      plantId: d.pid || d.plantid || null,
+      offsetSeconds: parseTimezoneOffset(d.timezone),
     }));
+  }
+
+  async readingTimezone(dev) {
+    if (dev.offsetSeconds != null && dev.plantId) return { offsetSeconds: dev.offsetSeconds, plantId: dev.plantId };
+    let plantId = dev.plantId;
+    let candidates = plantId ? [plantId] : [];
+    if (!plantId) {
+      let plants = (await this.request('queryPlants', { page: 0, pagesize: 50 }).catch(() => null))?.plant;
+      if (!plants?.length) plants = (await this.request('queryPlantsInfo').catch(() => null))?.info || [];
+      const named = plants.filter((p) => p.pid && dev.plant && (p.pname || p.name) === dev.plant);
+      plantId = named.length === 1 ? named[0].pid : null;
+      // Check a matching plant first, but require the datalogger ID to match its record.
+      candidates = [...new Set([plantId, ...plants.map((p) => p.pid)].filter(Boolean))];
+    }
+
+    if (dev.pn) {
+      for (const candidate of candidates) {
+        const data = await this.request('queryCollectors', { plantid: candidate, pn: dev.pn, page: 0, pagesize: 50 }).catch(() => null);
+        const collector = data?.collector?.find((entry) => String(entry.pn) === String(dev.pn));
+        if (!collector) continue;
+        const offset = parseTimezoneOffset(collector.timezone);
+        if (offset != null) return { offsetSeconds: offset, plantId: candidate };
+        plantId = candidate;
+        break;
+      }
+    }
+
+    if (dev.offsetSeconds != null) return { offsetSeconds: dev.offsetSeconds, plantId };
+    if (!plantId) return null;
+    const info = await this.request('queryPlantInfo', { plantid: plantId }).catch(() => null);
+    return { offsetSeconds: parseTimezoneOffset(info?.address?.timezone), plantId };
+  }
+
+  async reportsFreshReadings(dev, plantId) {
+    if (!dev.pn || !dev.sn) return false;
+    const data = await this.request('queryPlantDeviceStatus', { plantid: plantId, pn: dev.pn });
+    const collector = data?.collector?.find((entry) => String(entry.pn) === String(dev.pn));
+    const inverter = collector?.device?.find((entry) => String(entry.sn) === String(dev.sn));
+    return Number(inverter?.comStatus) === 1;
   }
 
   static ident(dev) {
@@ -2341,6 +2405,13 @@ class CloudApi {
     const data = await this._cached(`live:${dev.sn}`, 20_000, async () => buildLive(await this.client.lastData(dev)));
     return { device: dev, ...data };
   }
+  async readingTimezone(sn) {
+    const dev = await this._device(sn);
+    return this._cached(`timezone:${dev.pn || dev.sn}`, 30 * 60_000, () => this.client.readingTimezone(dev));
+  }
+  async reportsFreshReadings(sn, plantId) {
+    return this.client.reportsFreshReadings(await this._device(sn), plantId);
+  }
   async day(sn, date) {
     const dev = await this._device(sn);
     const past = date < localDate();
@@ -2770,7 +2841,7 @@ __m['app.js'] = (() => {
 const { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } = __m['api.js'];
 const { lineChart, getZoom, setZoom, onZoom, redrawCharts } = __m['chart.js'];
 const { gridTimeline, gridStreak, GRID_ON_VOLTS } = __m['grid.js'];
-const { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge } = __m['format.js'];
+const { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge, looksLikeLocalTimeInUtc } = __m['format.js'];
 const { t, tn, tv, setLang, getLang, isRTL, locale } = __m['i18n.js'];
 const { calendarDate, historyPeriod, shiftDate, summarizeHistory } = __m['history.js'];
 
@@ -2802,6 +2873,9 @@ const state = {
   live: null,
   liveError: null,
   seenAt: null,
+  inverterOffsetSeconds: null,
+  checkedClockReading: null,
+  shiftedClockReading: null,
   loading: false,
   today: null, // { date, points, at }
   settings: null, // { fields }
@@ -2815,9 +2889,7 @@ setClockFormat(state.prefs.clock);
 setLang(state.prefs.lang);
 const STALE_MS = 20 * 60_000; // ~4 missed uploads
 
-// The cloud's timestamps carry no reliable timezone (the datalogger's clock can be hours
-// off), so freshness is measured with this browser's clock: when did we first see the
-// reading the cloud is serving now?
+// Track when this browser first saw the current reading independently of the inverter clock.
 function noteReading(live) {
   const m = live?.metrics || {};
   const sig = [live?.time, m.pvPower, m.loadPower, m.batteryVoltage, m.batterySoc, m.gridVoltage].join('|');
@@ -2858,6 +2930,27 @@ function savePrefs() {
 function readingCorrection() {
   const hours = state.prefs.readingCorrections?.[state.sn];
   return isNum(hours) && Math.abs(hours) <= 26 ? hours : 0;
+}
+
+function resetReadingClock() {
+  state.inverterOffsetSeconds = null;
+  state.checkedClockReading = null;
+  state.shiftedClockReading = null;
+}
+
+async function updateReadingClock(api, sn, time) {
+  if (!time || !api.readingTimezone) return;
+  const current = () => state.api === api && state.sn === sn && state.live?.time === time;
+  const zone = await api.readingTimezone(sn).catch(() => null);
+  if (!current() || !zone) return;
+  state.inverterOffsetSeconds = zone.offsetSeconds;
+  if (!readingCorrection() && zone.plantId && state.checkedClockReading !== time
+    && looksLikeLocalTimeInUtc(time, zone.offsetSeconds, state.seenAt)) {
+    state.checkedClockReading = time;
+    const fresh = await api.reportsFreshReadings(sn, zone.plantId).catch(() => false);
+    if (current() && fresh) state.shiftedClockReading = time;
+  }
+  if (current()) setFreshness();
 }
 
 const C = { solar: 'var(--solar)', battery: 'var(--battery)', load: 'var(--load)', grid: 'var(--grid)' };
@@ -2927,6 +3020,7 @@ function signOut({ message = '', keepUsername = false } = {}) {
   view?.destroy?.();
   view = null;
   Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, seenAt: null, today: null, yesterday: null, settings: null, values: {}, priorityTried: null });
+  resetReadingClock();
   $('#banner').hidden = true;
   renderLogin({ message, username });
 }
@@ -2949,6 +3043,7 @@ async function refresh(manual = false) {
     state.liveError = null;
     noteReading(state.live);
     setFreshness();
+    updateReadingClock(api, sn, live.time);
     const today = deviceToday();
     if (!state.today || state.today.date !== today || Date.now() - state.today.at > 5 * 60_000 || manual) {
       const d = await api.day(sn, today).catch(() => null);
@@ -2979,20 +3074,23 @@ function setFreshness() {
   const text = $('#freshnessText');
   const note = $('#reading-age');
   const correctionHours = readingCorrection();
-  const age = readingAge(state.live?.time, state.seenAt, { correctionHours });
+  const reported = state.live?.time;
+  const wasShifted = reported && reported === state.shiftedClockReading && !correctionHours;
+  const time = wasShifted ? reported.slice(0, -1) : reported;
+  const age = readingAge(time, state.seenAt, { correctionHours, offsetSeconds: state.inverterOffsetSeconds });
   const firstSeen = state.live && state.seenAt ? new Date(state.seenAt) : null;
   const stale = Date.now() - (age?.date.getTime() ?? firstSeen?.getTime() ?? Date.now()) > STALE_MS;
   const status = age
     ? t('Reading {ago}', { ago: ago(age.date) })
     : t(state.live ? 'Reading age unknown' : state.liveError ? 'Offline' : 'Loading');
   const detail = age
-    ? t(age.approximate ? 'Reading {ago} (estimated)' : 'Reading {ago}', { ago: ago(age.date) })
+    ? t(age.approximate || wasShifted ? 'Reading {ago} (estimated)' : 'Reading {ago}', { ago: ago(age.date) })
     : [status, firstSeen && t('First seen here {ago}.', { ago: ago(firstSeen) })].filter(Boolean).join(' · ');
   btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : age ? 'ok' : '';
   text.textContent = status;
   const cadence = t('Inverter readings usually arrive every 5 minutes.');
   const clock = age?.date ?? parseLocal(state.live?.time);
-  const clockLabel = age && correctionHours ? 'Corrected reading time is {clock}.' : 'Inverter clock: {clock}.';
+  const clockLabel = age ? 'Reading time on this device is {clock}.' : 'Inverter clock: {clock}.';
   btn.title = [detail, isNum(clock?.getTime()) && t(clockLabel, { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
   btn.setAttribute('aria-label', `${detail}. ${t('Refresh now')}`);
   if (note) {
@@ -4241,14 +4339,14 @@ function Device() {
               return [v, title, ex];
             }), 2)}
           </div>
-          ${state.sn ? `<form class="field" id="p-reading-clock">
+          ${state.sn ? `<details class="advanced"><summary>${t('Advanced clock settings')}</summary><form class="field" id="p-reading-clock">
             <label for="p-reading-hours">${t('Reading clock correction (hours)')}</label>
             <div class="clock-correction">
               <input class="input" id="p-reading-hours" type="number" min="-26" max="26" step="0.25" required value="${readingCorrection()}" aria-describedby="p-reading-help">
               <button class="btn" type="submit">${t('Apply')}</button>
             </div>
-            <span class="hint" id="p-reading-help">${t('If readings appear 5 hours too old, enter 5. If they appear 5 hours too new, enter −5. Enter 0 to use the reported clock. This is saved for the selected inverter in this browser.')}</span>
-          </form>` : ''}
+            <span class="hint" id="p-reading-help">${t('Leave this at 0 to use the inverter’s timezone automatically. A manual correction is saved for the selected inverter in this browser.')}</span>
+          </form></details>` : ''}
           <div class="field">
             <label for="p-kwh">${t('Battery size')}</label>
             <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="10.2"><span class="muted">kWh</span></div>
@@ -4301,6 +4399,7 @@ function Device() {
     p.readingCorrections = corrections;
     savePrefs();
     setFreshness();
+    if (hours === 0) updateReadingClock(state.api, state.sn, state.live?.time);
     toast(t('Reading clock correction saved.'));
   });
   main.querySelectorAll('[data-clock-opt]').forEach((b) => {
@@ -4339,6 +4438,7 @@ function Device() {
     store.set('wpc.sn', state.sn);
     state.live = null;
     state.seenAt = null;
+    resetReadingClock();
     state.today = null;
     state.yesterday = null;
     state.settings = null;

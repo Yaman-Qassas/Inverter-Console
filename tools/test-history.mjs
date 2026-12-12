@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeReadingTime, readingAge } from '../public/js/format.js';
+import { normalizeReadingTime, readingAge, looksLikeLocalTimeInUtc } from '../public/js/format.js';
+import { CloudClient } from '../public/js/cloud.js';
 import { historyPeriod, summarizeHistory } from '../public/js/history.js';
 import { buildDay } from '../public/js/normalize.js';
 
@@ -81,4 +82,31 @@ test('an explicit clock correction removes a five-hour shift without hiding unco
   assert.equal(now - corrected.date.getTime(), 4 * 60_000);
   assert.equal(corrected.approximate, true);
   assert.equal(readingAge(reported, now, { now, correctionHours: 6 }), null);
+});
+
+test('inverter timezone interprets wall time without shifting an absolute timestamp', () => {
+  const now = Date.parse('2026-06-15T02:04:00Z');
+  const opts = { now, offsetSeconds: -18000 };
+  const wallTime = readingAge('2026-06-14T21:00:00', now, opts);
+  assert.equal(now - wallTime.date.getTime(), 4 * 60_000);
+  const absolute = readingAge('2026-06-14T21:00:00Z', now, opts);
+  assert.equal(now - absolute.date.getTime(), (5 * 60 + 4) * 60_000);
+  assert.equal(looksLikeLocalTimeInUtc('2026-06-14T21:00:00Z', -18000, now, now), true);
+  assert.equal(looksLikeLocalTimeInUtc('2026-06-14T21:00:00Z', -18000, now, now + 3600_000), false);
+});
+
+test('timezone lookup matches the datalogger and falls back to its plant when needed', async () => {
+  const cloud = new CloudClient({});
+  const dev = { pn: 'target', sn: 'inverter', plantId: 2 };
+  let offset = -18000;
+  cloud.request = async (action) => {
+    if (action === 'queryCollectors') return { collector: [{ pn: 'other', timezone: 43200 }, { pn: 'target', timezone: offset }] };
+    if (action === 'queryPlantInfo') return { address: { timezone: 0 } };
+    if (action === 'queryPlantDeviceStatus') return { collector: [{ pn: 'target', device: [{ sn: 'other', comStatus: 1 }, { sn: 'inverter', comStatus: 0 }] }] };
+    throw new Error(`Unexpected request ${action}`);
+  };
+  assert.deepEqual(await cloud.readingTimezone(dev), { plantId: 2, offsetSeconds: -18000 });
+  offset = '';
+  assert.deepEqual(await cloud.readingTimezone(dev), { plantId: 2, offsetSeconds: 0 });
+  assert.equal(await cloud.reportsFreshReadings(dev, 2), false);
 });

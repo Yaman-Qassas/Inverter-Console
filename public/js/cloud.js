@@ -34,6 +34,13 @@ export class CloudError extends Error {
 
 const enc = (v) => encodeURIComponent(String(v)).replace(/%20/g, '+');
 
+// WatchPower collector and plant metadata report timezone in seconds east of UTC.
+function parseTimezoneOffset(value) {
+  if (!/^-?\d+$/.test(value ?? '')) return null;
+  const seconds = Number(value);
+  return Math.abs(seconds) <= 14 * 3600 && seconds % 60 === 0 ? seconds : null;
+}
+
 export function hashPassword(password) {
   return sha1(password);
 }
@@ -170,7 +177,48 @@ export class CloudClient {
       devaddr: Number(d.devaddr),
       alias: d.devalias || d.alias || d.sn,
       plant: d.pname || d.plantName || null,
+      plantId: d.pid || d.plantid || null,
+      offsetSeconds: parseTimezoneOffset(d.timezone),
     }));
+  }
+
+  async readingTimezone(dev) {
+    if (dev.offsetSeconds != null && dev.plantId) return { offsetSeconds: dev.offsetSeconds, plantId: dev.plantId };
+    let plantId = dev.plantId;
+    let candidates = plantId ? [plantId] : [];
+    if (!plantId) {
+      let plants = (await this.request('queryPlants', { page: 0, pagesize: 50 }).catch(() => null))?.plant;
+      if (!plants?.length) plants = (await this.request('queryPlantsInfo').catch(() => null))?.info || [];
+      const named = plants.filter((p) => p.pid && dev.plant && (p.pname || p.name) === dev.plant);
+      plantId = named.length === 1 ? named[0].pid : null;
+      // Check a matching plant first, but require the datalogger ID to match its record.
+      candidates = [...new Set([plantId, ...plants.map((p) => p.pid)].filter(Boolean))];
+    }
+
+    if (dev.pn) {
+      for (const candidate of candidates) {
+        const data = await this.request('queryCollectors', { plantid: candidate, pn: dev.pn, page: 0, pagesize: 50 }).catch(() => null);
+        const collector = data?.collector?.find((entry) => String(entry.pn) === String(dev.pn));
+        if (!collector) continue;
+        const offset = parseTimezoneOffset(collector.timezone);
+        if (offset != null) return { offsetSeconds: offset, plantId: candidate };
+        plantId = candidate;
+        break;
+      }
+    }
+
+    if (dev.offsetSeconds != null) return { offsetSeconds: dev.offsetSeconds, plantId };
+    if (!plantId) return null;
+    const info = await this.request('queryPlantInfo', { plantid: plantId }).catch(() => null);
+    return { offsetSeconds: parseTimezoneOffset(info?.address?.timezone), plantId };
+  }
+
+  async reportsFreshReadings(dev, plantId) {
+    if (!dev.pn || !dev.sn) return false;
+    const data = await this.request('queryPlantDeviceStatus', { plantid: plantId, pn: dev.pn });
+    const collector = data?.collector?.find((entry) => String(entry.pn) === String(dev.pn));
+    const inverter = collector?.device?.find((entry) => String(entry.sn) === String(dev.sn));
+    return Number(inverter?.comStatus) === 1;
   }
 
   static ident(dev) {

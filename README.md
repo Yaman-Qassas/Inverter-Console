@@ -134,11 +134,13 @@ Files:
 ## Notes and limits
 
 - **Reading age.** The dashboard shows how long ago the inverter recorded the displayed reading.
-  If the reported time is consistently off, use **Device → Preferences → Reading clock correction**.
-  Enter `5` when readings appear five hours too old, or `0` to clear the correction. The correction
-  applies to reading age and is saved per inverter in the current browser.
-  If the timestamp has no timezone, the app estimates the age using your device's timezone when
-  the times agree. If the timestamp is unusable, it shows when the browser first saw the reading.
+  It looks up the datalogger or plant timezone in WatchPower and uses it to interpret local
+  timestamps. If a UTC timestamp appears shifted by that offset, the dashboard only estimates
+  a correction when WatchPower also reports that the inverter is sending fresh data. When the
+  timezone is unavailable, the app uses the browser's timezone for plausible local timestamps.
+  If the timestamp is unusable, it shows when the browser first saw the reading. An optional
+  override is available in **Device → Preferences → Advanced clock settings**. A value of `0`
+  enables automatic handling.
   The console separately warns when it has observed no new readings for 20 minutes.
 - **Watts or kilowatts.** Power is shown in watts (3,780 W) by default; switch to kilowatts on the Device tab.
 - **Data arrives every few minutes.** The datalogger uploads about every 5 minutes, so the

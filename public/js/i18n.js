@@ -80,10 +80,11 @@ const AR = {
   'Refresh now': 'حدّث الآن',
   'New readings arrived at {time}.': 'وصلت قراءات جديدة الساعة {time}.',
   'Inverter clock: {clock}.': 'ساعة الإنفرتر: {clock}.',
-  'Corrected reading time is {clock}.': 'وقت القراءة بعد التصحيح هو {clock}.',
+  'Reading time on this device is {clock}.': 'وقت القراءة على هذا الجهاز هو {clock}.',
+  'Advanced clock settings': 'إعدادات الساعة المتقدمة',
   'Reading clock correction (hours)': 'تصحيح وقت القراءة (بالساعات)',
-  'If readings appear 5 hours too old, enter 5. If they appear 5 hours too new, enter −5. Enter 0 to use the reported clock. This is saved for the selected inverter in this browser.':
-    'إذا بدت القراءات أقدم بخمس ساعات، أدخل 5. وإذا بدت أحدث بخمس ساعات، أدخل ‎−5. أدخل 0 لاستخدام الوقت الوارد من الإنفرتر. يُحفظ التصحيح للإنفرتر المحدد في هذا المتصفح.',
+  'Leave this at 0 to use the inverter’s timezone automatically. A manual correction is saved for the selected inverter in this browser.':
+    'اترك القيمة 0 لاستخدام المنطقة الزمنية للإنفرتر تلقائيًا. يُحفظ أي تصحيح يدوي للإنفرتر المحدد في هذا المتصفح.',
   'Reading clock correction saved.': 'تم حفظ تصحيح وقت القراءة.',
   'Click to refresh.': 'اضغط للتحديث.',
   'Switch to dark mode': 'التبديل إلى الوضع الداكن',

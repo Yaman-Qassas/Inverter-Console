@@ -1,7 +1,7 @@
 import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } from './api.js';
 import { lineChart, getZoom, setZoom, onZoom, redrawCharts } from './chart.js';
 import { gridTimeline, gridStreak, GRID_ON_VOLTS } from './grid.js';
-import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge } from './format.js';
+import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge, looksLikeLocalTimeInUtc } from './format.js';
 import { t, tn, tv, setLang, getLang, isRTL, locale } from './i18n.js';
 import { calendarDate, historyPeriod, shiftDate, summarizeHistory } from './history.js';
 
@@ -33,6 +33,9 @@ const state = {
   live: null,
   liveError: null,
   seenAt: null,
+  inverterOffsetSeconds: null,
+  checkedClockReading: null,
+  shiftedClockReading: null,
   loading: false,
   today: null, // { date, points, at }
   settings: null, // { fields }
@@ -46,9 +49,7 @@ setClockFormat(state.prefs.clock);
 setLang(state.prefs.lang);
 const STALE_MS = 20 * 60_000; // ~4 missed uploads
 
-// The cloud's timestamps carry no reliable timezone (the datalogger's clock can be hours
-// off), so freshness is measured with this browser's clock: when did we first see the
-// reading the cloud is serving now?
+// Track when this browser first saw the current reading independently of the inverter clock.
 function noteReading(live) {
   const m = live?.metrics || {};
   const sig = [live?.time, m.pvPower, m.loadPower, m.batteryVoltage, m.batterySoc, m.gridVoltage].join('|');
@@ -89,6 +90,27 @@ function savePrefs() {
 function readingCorrection() {
   const hours = state.prefs.readingCorrections?.[state.sn];
   return isNum(hours) && Math.abs(hours) <= 26 ? hours : 0;
+}
+
+function resetReadingClock() {
+  state.inverterOffsetSeconds = null;
+  state.checkedClockReading = null;
+  state.shiftedClockReading = null;
+}
+
+async function updateReadingClock(api, sn, time) {
+  if (!time || !api.readingTimezone) return;
+  const current = () => state.api === api && state.sn === sn && state.live?.time === time;
+  const zone = await api.readingTimezone(sn).catch(() => null);
+  if (!current() || !zone) return;
+  state.inverterOffsetSeconds = zone.offsetSeconds;
+  if (!readingCorrection() && zone.plantId && state.checkedClockReading !== time
+    && looksLikeLocalTimeInUtc(time, zone.offsetSeconds, state.seenAt)) {
+    state.checkedClockReading = time;
+    const fresh = await api.reportsFreshReadings(sn, zone.plantId).catch(() => false);
+    if (current() && fresh) state.shiftedClockReading = time;
+  }
+  if (current()) setFreshness();
 }
 
 const C = { solar: 'var(--solar)', battery: 'var(--battery)', load: 'var(--load)', grid: 'var(--grid)' };
@@ -158,6 +180,7 @@ function signOut({ message = '', keepUsername = false } = {}) {
   view?.destroy?.();
   view = null;
   Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, seenAt: null, today: null, yesterday: null, settings: null, values: {}, priorityTried: null });
+  resetReadingClock();
   $('#banner').hidden = true;
   renderLogin({ message, username });
 }
@@ -180,6 +203,7 @@ async function refresh(manual = false) {
     state.liveError = null;
     noteReading(state.live);
     setFreshness();
+    updateReadingClock(api, sn, live.time);
     const today = deviceToday();
     if (!state.today || state.today.date !== today || Date.now() - state.today.at > 5 * 60_000 || manual) {
       const d = await api.day(sn, today).catch(() => null);
@@ -210,20 +234,23 @@ function setFreshness() {
   const text = $('#freshnessText');
   const note = $('#reading-age');
   const correctionHours = readingCorrection();
-  const age = readingAge(state.live?.time, state.seenAt, { correctionHours });
+  const reported = state.live?.time;
+  const wasShifted = reported && reported === state.shiftedClockReading && !correctionHours;
+  const time = wasShifted ? reported.slice(0, -1) : reported;
+  const age = readingAge(time, state.seenAt, { correctionHours, offsetSeconds: state.inverterOffsetSeconds });
   const firstSeen = state.live && state.seenAt ? new Date(state.seenAt) : null;
   const stale = Date.now() - (age?.date.getTime() ?? firstSeen?.getTime() ?? Date.now()) > STALE_MS;
   const status = age
     ? t('Reading {ago}', { ago: ago(age.date) })
     : t(state.live ? 'Reading age unknown' : state.liveError ? 'Offline' : 'Loading');
   const detail = age
-    ? t(age.approximate ? 'Reading {ago} (estimated)' : 'Reading {ago}', { ago: ago(age.date) })
+    ? t(age.approximate || wasShifted ? 'Reading {ago} (estimated)' : 'Reading {ago}', { ago: ago(age.date) })
     : [status, firstSeen && t('First seen here {ago}.', { ago: ago(firstSeen) })].filter(Boolean).join(' · ');
   btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : age ? 'ok' : '';
   text.textContent = status;
   const cadence = t('Inverter readings usually arrive every 5 minutes.');
   const clock = age?.date ?? parseLocal(state.live?.time);
-  const clockLabel = age && correctionHours ? 'Corrected reading time is {clock}.' : 'Inverter clock: {clock}.';
+  const clockLabel = age ? 'Reading time on this device is {clock}.' : 'Inverter clock: {clock}.';
   btn.title = [detail, isNum(clock?.getTime()) && t(clockLabel, { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
   btn.setAttribute('aria-label', `${detail}. ${t('Refresh now')}`);
   if (note) {
@@ -1472,14 +1499,14 @@ function Device() {
               return [v, title, ex];
             }), 2)}
           </div>
-          ${state.sn ? `<form class="field" id="p-reading-clock">
+          ${state.sn ? `<details class="advanced"><summary>${t('Advanced clock settings')}</summary><form class="field" id="p-reading-clock">
             <label for="p-reading-hours">${t('Reading clock correction (hours)')}</label>
             <div class="clock-correction">
               <input class="input" id="p-reading-hours" type="number" min="-26" max="26" step="0.25" required value="${readingCorrection()}" aria-describedby="p-reading-help">
               <button class="btn" type="submit">${t('Apply')}</button>
             </div>
-            <span class="hint" id="p-reading-help">${t('If readings appear 5 hours too old, enter 5. If they appear 5 hours too new, enter −5. Enter 0 to use the reported clock. This is saved for the selected inverter in this browser.')}</span>
-          </form>` : ''}
+            <span class="hint" id="p-reading-help">${t('Leave this at 0 to use the inverter’s timezone automatically. A manual correction is saved for the selected inverter in this browser.')}</span>
+          </form></details>` : ''}
           <div class="field">
             <label for="p-kwh">${t('Battery size')}</label>
             <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="10.2"><span class="muted">kWh</span></div>
@@ -1532,6 +1559,7 @@ function Device() {
     p.readingCorrections = corrections;
     savePrefs();
     setFreshness();
+    if (hours === 0) updateReadingClock(state.api, state.sn, state.live?.time);
     toast(t('Reading clock correction saved.'));
   });
   main.querySelectorAll('[data-clock-opt]').forEach((b) => {
@@ -1570,6 +1598,7 @@ function Device() {
     store.set('wpc.sn', state.sn);
     state.live = null;
     state.seenAt = null;
+    resetReadingClock();
     state.today = null;
     state.yesterday = null;
     state.settings = null;

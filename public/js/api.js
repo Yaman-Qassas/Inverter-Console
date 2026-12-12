@@ -97,6 +97,13 @@ class CloudApi {
     const data = await this._cached(`live:${dev.sn}`, 20_000, async () => buildLive(await this.client.lastData(dev)));
     return { device: dev, ...data };
   }
+  async readingTimezone(sn) {
+    const dev = await this._device(sn);
+    return this._cached(`timezone:${dev.pn || dev.sn}`, 30 * 60_000, () => this.client.readingTimezone(dev));
+  }
+  async reportsFreshReadings(sn, plantId) {
+    return this.client.reportsFreshReadings(await this._device(sn), plantId);
+  }
   async day(sn, date) {
     const dev = await this._device(sn);
     const past = date < localDate();

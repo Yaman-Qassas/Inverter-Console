@@ -46,11 +46,26 @@ export function normalizeReadingTime(raw) {
   return text.replace(' ', 'T');
 }
 
-export function readingAge(time, firstSeen, { now = Date.now(), correctionHours = 0 } = {}) {
+export const isReadingWallTime = (time) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(time || '');
+
+export function looksLikeLocalTimeInUtc(time, offsetSeconds, firstSeen, now = Date.now()) {
+  if (!time?.endsWith('Z') || !offsetSeconds || !isNum(firstSeen)) return false;
+  const timestamp = Date.parse(time);
+  const rawAge = firstSeen - timestamp;
+  const plantAge = rawAge + offsetSeconds * 1000;
+  const uploadWindow = 10 * 60_000;
+  // This only identifies a candidate. The cloud must also confirm the inverter is reporting.
+  return Math.abs(rawAge) > 2 * uploadWindow && plantAge >= 0 && plantAge <= uploadWindow && now - firstSeen <= uploadWindow;
+}
+
+export function readingAge(time, firstSeen, { now = Date.now(), correctionHours = 0, offsetSeconds = null } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time || '')) return null;
-  const stamp = parseLocal(time).getTime() + correctionHours * 3600_000;
+  const useInverterZone = !correctionHours && isNum(offsetSeconds) && isReadingWallTime(time);
+  const stamp = useInverterZone
+    ? Date.parse(`${time}Z`) - offsetSeconds * 1000
+    : parseLocal(time).getTime() + correctionHours * 3600_000;
   if (!isNum(stamp) || stamp > now) return null;
-  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
+  const hasZone = useInverterZone || /(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
   // A large difference at first observation may be a clock or timezone mismatch.
   if (!hasZone && !correctionHours && (stamp > firstSeen || firstSeen - stamp > 45 * 60_000)) return null;
   return { date: new Date(stamp), approximate: !hasZone || correctionHours !== 0 };
