@@ -40,7 +40,7 @@ const css = fs.readFileSync(path.join(PUB, 'styles.css'), 'utf8');
 const icon = `data:image/svg+xml,${encodeURIComponent(fs.readFileSync(path.join(PUB, 'icon.svg'), 'utf8').trim())}`;
 
 let html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
-  .replace(/<link rel="stylesheet" href="styles.css">/, () => `<style>\n${css}\n</style>`)
+  .replace(/<link rel="stylesheet" href="styles\.css(?:\?[^"<>]*)?">/, () => `<style>\n${css}\n</style>`)
   .replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${icon}" type="image/svg+xml">`)
   .replace(/\s*<link rel="manifest"[^>]*>/, '')
   .replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '')

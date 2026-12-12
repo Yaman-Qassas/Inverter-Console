@@ -36,7 +36,7 @@ talks directly to the WatchPower cloud, so there is no server to set up.
   your phone's own setting.
 - **Light and dark mode**: switch with the sun/moon button at the top, or choose *Match device*
   under Device → Preferences.
-- **Works on phones**: a bottom tab bar, a dark mode, and you can add it to your home screen.
+- On phones, the tabs sit just below the inverter name. Dark mode and home screen shortcuts are available.
 
 ## Use it
 

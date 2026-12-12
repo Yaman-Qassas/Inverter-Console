@@ -93,6 +93,12 @@ async function checkMobileTabsAndLayout() {
 
     const links = phone.locator('.tabs a');
     assert.equal(await links.count(), 5);
+    await phone.setViewportSize({ width: 320, height: 560 });
+    const nav = phone.locator('.tabs');
+    const beforeScroll = await nav.boundingBox();
+    await phone.evaluate(() => window.scrollTo(0, 480));
+    await phone.waitForFunction(() => window.scrollY > 100);
+    assert.ok(Math.abs((await nav.boundingBox()).y - beforeScroll.y) < 1, 'mobile tabs stay at the top during scroll');
     for (const lang of ['en', 'ar']) {
       assert.equal(await phone.locator('html').getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
       for (const tab of ['overview', 'history', 'outages', 'controls', 'device']) {
@@ -102,8 +108,11 @@ async function checkMobileTabsAndLayout() {
         await phone.locator(`.tabs a[data-tab="${tab}"][aria-current="page"]`).waitFor();
         assert.ok(await links.evaluateAll((items) => items.every((item) => {
           const rect = item.getBoundingClientRect();
-          return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
-        })), `${lang} ${tab} tabs fit the touchscreen`);
+          const title = document.querySelector('.brand').getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth
+            && rect.top >= title.bottom && rect.bottom < innerHeight / 2 && hit?.closest('a') === item;
+        })), `${lang} ${tab} tabs are visible and tappable under the header`);
         assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang} ${tab} fits the viewport`);
         if (tab === 'outages') await phone.getByRole('heading', { name: lang === 'ar' ? 'سجل الانقطاعات' : 'Outage history', exact: true }).waitFor();
       }

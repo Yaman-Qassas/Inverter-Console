@@ -159,7 +159,7 @@ button, input, select { font: inherit; color: inherit; }
 @keyframes pulse { 50% { opacity: .3; } }
 
 /* ---------- Layout ---------- */
-main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bottom: calc(var(--gap) * 2 + 72px); outline: none; }
+main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom)); outline: none; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .panel {
   background: var(--panel);
@@ -495,7 +495,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 
 /* ---------- Toasts ---------- */
-.toasts { position: fixed; z-index: 40; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; width: min(440px, calc(100vw - 24px)); }
+.toasts { position: fixed; z-index: 40; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; width: min(440px, calc(100vw - 24px)); }
 .toast {
   display: flex; gap: 10px; align-items: flex-start;
   background: var(--ink); color: var(--page); padding: 12px 14px; border-radius: 12px;
@@ -543,22 +543,20 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
 
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
+  html { scroll-padding-top: calc(136px + env(safe-area-inset-top)); }
   .hero { grid-template-columns: 1fr; }
   .hero-headline { max-width: 20ch; }
-  /* backdrop-filter would make the header the containing block of the fixed tab bar */
   .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--page); }
-  .tabs {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0;
-    border-radius: 0; border: 0; border-top: 1px solid var(--rule);
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-    justify-content: space-around;
-  }
+  .topbar-inner { display: grid; grid-template-columns: minmax(48px, 1fr) minmax(0, max-content) max-content; gap: 8px 12px; }
+  .brand { grid-column: 1; grid-row: 1; }
+  .freshness { grid-column: 2; grid-row: 1; min-width: 0; }
+  .freshness .dot { flex: none; }
+  #freshnessText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .top-actions { grid-column: 3; grid-row: 1; }
+  .tabs { grid-column: 1 / -1; grid-row: 2; margin: 0; }
   .tabs a { flex-direction: column; gap: 2px; font-size: .75rem; padding: 6px 2px; min-width: 0; min-height: 44px; flex: 1; justify-content: center; text-align: center; white-space: nowrap; }
-  .tabs a[aria-current="page"] { box-shadow: none; background: var(--panel-2); }
-  .tabs a svg { width: 22px; height: 22px; }
-  .freshness { margin-inline-start: auto; }
+  .tabs a[aria-current="page"] { background: var(--panel); }
+  .tabs a svg { width: 20px; height: 20px; }
 }
 @media (max-width: 760px) {
   .node-meta { font-size: .75rem; }
@@ -577,7 +575,6 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
 @media (max-width: 420px) {
   .topbar-inner { gap: 8px; }
   .freshness { font-size: .75rem; padding-inline: 8px; }
-  .freshness .dot { flex: none; }
   .daynav { flex-wrap: wrap; }
   .history-dates { flex-wrap: nowrap; }
   .readout + .readout { padding-inline-start: 10px; }
