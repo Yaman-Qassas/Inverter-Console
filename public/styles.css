@@ -403,6 +403,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .history-dates .btn { flex: none; }
 .history-note { margin-bottom: 12px; }
 .reading-age { margin: 8px 0; font-size: .875rem; color: var(--ink-2); }
+.clock-correction { display: flex; flex-wrap: wrap; gap: 8px; }
+.clock-correction .input { width: 7rem; }
 
 /* ---------- Buttons & inputs ---------- */
 .btn {

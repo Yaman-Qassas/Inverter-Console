@@ -64,10 +64,21 @@ test('reading age uses timestamp, rejects future and ambiguous times', () => {
   const stamp = '2026-06-15T12:00:00.000Z';
   assert.equal(normalizeReadingTime(Date.parse(stamp) / 1000), stamp);
   assert.equal(normalizeReadingTime(Date.parse(stamp)), stamp);
-  const actual = readingAge('2026-06-15T15:00:00+03:00', now, now);
+  const actual = readingAge('2026-06-15T15:00:00+03:00', now, { now });
   assert.equal(now - actual.date.getTime(), 4 * 60000);
   assert.equal(actual.approximate, false);
-  assert.equal(readingAge('2026-06-15T12:05:00Z', now, now), null);
-  assert.equal(readingAge('2026-06-13T06:00:00', now, now), null);
-  assert.equal(readingAge(null, now, now), null);
+  assert.equal(readingAge('2026-06-15T12:05:00Z', now, { now }), null);
+  assert.equal(readingAge('2026-06-13T06:00:00', now, { now }), null);
+  assert.equal(readingAge(null, now, { now }), null);
+});
+
+test('an explicit clock correction removes a five-hour shift without hiding uncorrected stale readings', () => {
+  const now = Date.parse('2026-06-15T02:04:00Z');
+  const reported = '2026-06-14T21:00:00Z';
+  const uncorrected = readingAge(reported, now, { now });
+  assert.equal(now - uncorrected.date.getTime(), (5 * 60 + 4) * 60_000);
+  const corrected = readingAge(reported, now, { now, correctionHours: 5 });
+  assert.equal(now - corrected.date.getTime(), 4 * 60_000);
+  assert.equal(corrected.approximate, true);
+  assert.equal(readingAge(reported, now, { now, correctionHours: 6 }), null);
 });

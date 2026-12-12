@@ -417,6 +417,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .history-dates .btn { flex: none; }
 .history-note { margin-bottom: 12px; }
 .reading-age { margin: 8px 0; font-size: .875rem; color: var(--ink-2); }
+.clock-correction { display: flex; flex-wrap: wrap; gap: 8px; }
+.clock-correction .input { width: 7rem; }
 
 /* ---------- Buttons & inputs ---------- */
 .btn {
@@ -816,6 +818,11 @@ const AR = {
   'Refresh now': 'حدّث الآن',
   'New readings arrived at {time}.': 'وصلت قراءات جديدة الساعة {time}.',
   'Inverter clock: {clock}.': 'ساعة الإنفرتر: {clock}.',
+  'Corrected reading time is {clock}.': 'وقت القراءة بعد التصحيح هو {clock}.',
+  'Reading clock correction (hours)': 'تصحيح وقت القراءة (بالساعات)',
+  'If readings appear 5 hours too old, enter 5. If they appear 5 hours too new, enter −5. Enter 0 to use the reported clock. This is saved for the selected inverter in this browser.':
+    'إذا بدت القراءات أقدم بخمس ساعات، أدخل 5. وإذا بدت أحدث بخمس ساعات، أدخل ‎−5. أدخل 0 لاستخدام الوقت الوارد من الإنفرتر. يُحفظ التصحيح للإنفرتر المحدد في هذا المتصفح.',
+  'Reading clock correction saved.': 'تم حفظ تصحيح وقت القراءة.',
   'Click to refresh.': 'اضغط للتحديث.',
   'Switch to dark mode': 'التبديل إلى الوضع الداكن',
   'Switch to light mode': 'التبديل إلى الوضع الفاتح',
@@ -1372,15 +1379,14 @@ function normalizeReadingTime(raw) {
   return text.replace(' ', 'T');
 }
 
-function readingAge(time, firstSeen, now = Date.now()) {
+function readingAge(time, firstSeen, { now = Date.now(), correctionHours = 0 } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time || '')) return null;
-  const date = parseLocal(time);
-  const stamp = date.getTime();
+  const stamp = parseLocal(time).getTime() + correctionHours * 3600_000;
   if (!isNum(stamp) || stamp > now) return null;
-  const approximate = !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
   // A large difference at first observation may be a clock or timezone mismatch.
-  if (approximate && (stamp > firstSeen || firstSeen - stamp > 45 * 60_000)) return null;
-  return { date, approximate };
+  if (!hasZone && !correctionHours && (stamp > firstSeen || firstSeen - stamp > 45 * 60_000)) return null;
+  return { date: new Date(stamp), approximate: !hasZone || correctionHours !== 0 };
 }
 // ---- time of day: 24-hour (13:45) or 12-hour (1:45 PM / 1:45 م) ----
 let clock24 = true;
@@ -2849,6 +2855,11 @@ function savePrefs() {
   store.set('wpc.prefs', JSON.stringify(state.prefs));
 }
 
+function readingCorrection() {
+  const hours = state.prefs.readingCorrections?.[state.sn];
+  return isNum(hours) && Math.abs(hours) <= 26 ? hours : 0;
+}
+
 const C = { solar: 'var(--solar)', battery: 'var(--battery)', load: 'var(--load)', grid: 'var(--grid)' };
 const TH = 40; // watts below which a flow counts as idle
 
@@ -2967,7 +2978,8 @@ function setFreshness() {
   const btn = $('#freshness');
   const text = $('#freshnessText');
   const note = $('#reading-age');
-  const age = readingAge(state.live?.time, state.seenAt);
+  const correctionHours = readingCorrection();
+  const age = readingAge(state.live?.time, state.seenAt, { correctionHours });
   const firstSeen = state.live && state.seenAt ? new Date(state.seenAt) : null;
   const stale = Date.now() - (age?.date.getTime() ?? firstSeen?.getTime() ?? Date.now()) > STALE_MS;
   const status = age
@@ -2979,8 +2991,9 @@ function setFreshness() {
   btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : age ? 'ok' : '';
   text.textContent = status;
   const cadence = t('Inverter readings usually arrive every 5 minutes.');
-  const clock = parseLocal(state.live?.time);
-  btn.title = [detail, isNum(clock?.getTime()) && t('Inverter clock: {clock}.', { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
+  const clock = age?.date ?? parseLocal(state.live?.time);
+  const clockLabel = age && correctionHours ? 'Corrected reading time is {clock}.' : 'Inverter clock: {clock}.';
+  btn.title = [detail, isNum(clock?.getTime()) && t(clockLabel, { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
   btn.setAttribute('aria-label', `${detail}. ${t('Refresh now')}`);
   if (note) {
     note.hidden = !state.live;
@@ -4228,6 +4241,14 @@ function Device() {
               return [v, title, ex];
             }), 2)}
           </div>
+          ${state.sn ? `<form class="field" id="p-reading-clock">
+            <label for="p-reading-hours">${t('Reading clock correction (hours)')}</label>
+            <div class="clock-correction">
+              <input class="input" id="p-reading-hours" type="number" min="-26" max="26" step="0.25" required value="${readingCorrection()}" aria-describedby="p-reading-help">
+              <button class="btn" type="submit">${t('Apply')}</button>
+            </div>
+            <span class="hint" id="p-reading-help">${t('If readings appear 5 hours too old, enter 5. If they appear 5 hours too new, enter −5. Enter 0 to use the reported clock. This is saved for the selected inverter in this browser.')}</span>
+          </form>` : ''}
           <div class="field">
             <label for="p-kwh">${t('Battery size')}</label>
             <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="10.2"><span class="muted">kWh</span></div>
@@ -4271,6 +4292,17 @@ function Device() {
     savePrefs();
     schedule();
   };
+  $('#p-reading-clock')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const hours = $('#p-reading-hours').valueAsNumber;
+    const corrections = { ...p.readingCorrections };
+    if (hours === 0) delete corrections[state.sn];
+    else corrections[state.sn] = hours;
+    p.readingCorrections = corrections;
+    savePrefs();
+    setFreshness();
+    toast(t('Reading clock correction saved.'));
+  });
   main.querySelectorAll('[data-clock-opt]').forEach((b) => {
     b.onclick = () => {
       p.clock = b.dataset.clockOpt;
@@ -4312,6 +4344,8 @@ function Device() {
     state.settings = null;
     state.priorityTried = null;
     state.values = {};
+    const correction = $('#p-reading-hours');
+    if (correction) correction.value = readingCorrection();
     refresh(true);
   });
   $('#r-search').oninput = () => update();

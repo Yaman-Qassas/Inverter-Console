@@ -46,15 +46,14 @@ export function normalizeReadingTime(raw) {
   return text.replace(' ', 'T');
 }
 
-export function readingAge(time, firstSeen, now = Date.now()) {
+export function readingAge(time, firstSeen, { now = Date.now(), correctionHours = 0 } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time || '')) return null;
-  const date = parseLocal(time);
-  const stamp = date.getTime();
+  const stamp = parseLocal(time).getTime() + correctionHours * 3600_000;
   if (!isNum(stamp) || stamp > now) return null;
-  const approximate = !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
   // A large difference at first observation may be a clock or timezone mismatch.
-  if (approximate && (stamp > firstSeen || firstSeen - stamp > 45 * 60_000)) return null;
-  return { date, approximate };
+  if (!hasZone && !correctionHours && (stamp > firstSeen || firstSeen - stamp > 45 * 60_000)) return null;
+  return { date: new Date(stamp), approximate: !hasZone || correctionHours !== 0 };
 }
 // ---- time of day: 24-hour (13:45) or 12-hour (1:45 PM / 1:45 م) ----
 let clock24 = true;

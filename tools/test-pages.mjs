@@ -31,6 +31,20 @@ try {
   await page.getByRole('button', { name: 'Explore with demo data' }).click();
   await page.getByRole('heading', { name: 'Live readings' }).waitFor();
   await page.locator('#reading-age').filter({ hasText: 'Reading 4 min ago' }).waitFor();
+
+  await page.getByRole('link', { name: 'Device', exact: true }).click();
+  const correction = page.getByRole('spinbutton', { name: 'Reading clock correction (hours)' });
+  const apply = page.locator('#p-reading-clock').getByRole('button', { name: 'Apply' });
+  await correction.fill('-5');
+  await apply.click();
+  await page.locator('#freshnessText').filter({ hasText: 'Reading 5 h 4 min ago' }).waitFor();
+  await page.reload();
+  await correction.waitFor();
+  assert.equal(await correction.inputValue(), '-5');
+  await correction.fill('0');
+  await apply.click();
+  await page.locator('#freshnessText').filter({ hasText: 'Reading 4 min ago' }).waitFor();
+
   await page.getByRole('link', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Show table' }).click();
   await page.locator('tbody tr').first().waitFor();
