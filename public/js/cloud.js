@@ -8,6 +8,7 @@
 
 import { sha1 } from './sha1.js';
 import { t } from './i18n.js';
+import { normalizeReadingTime } from './format.js';
 
 export const DEFAULT_API = 'https://android.shinemonitor.com/public/';
 
@@ -184,7 +185,7 @@ export class CloudClient {
         if (!Array.isArray(list)) continue;
         for (const r of list) readings.push({ id: r.id || '', title: r.par || r.title || r.id, val: r.val, unit: r.unit || '', group });
       }
-      if (readings.length) return { ts: tsString(dat.gts), readings };
+      if (readings.length) return { ts: normalizeReadingTime(dat.gts), readings };
     } catch (err) {
       if (err.kind !== 'cloud') throw err;
     }
@@ -192,7 +193,7 @@ export class CloudClient {
     const list = Array.isArray(dat) ? dat : dat?.data || [];
     const readings = list.map((r) => ({ id: r.id || '', title: r.title, val: r.val, unit: r.unit || '' }));
     const tsEntry = readings.find((r) => /^(timestamp|time|data ?time)$/i.test(r.title));
-    return { ts: tsString(tsEntry?.val), readings };
+    return { ts: normalizeReadingTime(tsEntry?.val), readings };
   }
 
   async dayData(dev, date) {
@@ -222,15 +223,4 @@ export class CloudClient {
   async setControl(dev, id, val) {
     await this.request('ctrlDevice', { ...CloudClient.ident(dev), id, val });
   }
-}
-
-// Timestamps come back in the plant's local time; keep them as local ISO strings.
-function tsString(raw) {
-  if (raw === undefined || raw === null || raw === '') return null;
-  if (typeof raw === 'number' || /^\d{10,}$/.test(String(raw))) {
-    const d = new Date(Number(raw));
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  }
-  return String(raw).trim().replace(' ', 'T');
 }

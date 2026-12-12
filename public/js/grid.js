@@ -18,7 +18,12 @@ export function gridTimeline(points, date, endF = 1) {
     .filter((p) => isNum(p.gv))
     .map((p) => ({ f: (parseLocal(p.t).getTime() - start) / 86400000, up: p.gv >= GRID_ON_VOLTS }))
     .filter((s) => s.f >= 0 && s.f <= 1);
-  const empty = { available: false, segs: [], on: 0, off: 0, unknown: 0, outages: [] };
+  return gridTimelineFromSamples(samples, endF, endF < 1);
+}
+
+// Fractions are measured in days from the start of either a day or a date range.
+export function gridTimelineFromSamples(samples, endF, partial = false) {
+  const empty = { available: false, segs: [], on: 0, off: 0, unknown: endF * 24, outages: [] };
   if (!samples.length) return empty;
 
   const segs = [];
@@ -32,7 +37,7 @@ export function gridTimeline(points, date, endF = 1) {
   let prev = { ...samples[0], f: samples[0].f <= GAP ? 0 : samples[0].f };
   for (let i = 1; i < samples.length; i++) {
     const s = samples[i];
-    if (s.f - samples[i - 1].f > GAP) {
+    if (s.f - samples[i - 1].f > GAP + 1e-9) {
       push(prev.up, prev.f, samples[i - 1].f);
       push(null, samples[i - 1].f, s.f);
       prev = s;
@@ -57,7 +62,7 @@ export function gridTimeline(points, date, endF = 1) {
   const outages = segs
     .map((s, i) => ({ ...s, i }))
     .filter((s) => s.up === false)
-    .map((s) => ({ from: s.from, to: s.to, ongoing: s.i === segs.length - 1 && endF < 1 }));
+    .map((s) => ({ from: s.from, to: s.to, ongoing: s.i === segs.length - 1 && partial }));
   return { available: true, segs, on: sum(true), off: sum(false), unknown: sum(null), outages };
 }
 

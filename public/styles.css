@@ -159,7 +159,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- Layout ---------- */
 main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bottom: calc(var(--gap) * 2 + 72px); outline: none; }
-.stack { display: grid; gap: var(--gap); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 .panel {
   background: var(--panel);
   border: 1px solid var(--rule);
@@ -397,6 +397,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .daybar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .daynav { display: flex; align-items: center; gap: 6px; }
 .daynav h1 { font-family: var(--font-num); font-size: 1.75rem; min-width: 12ch; text-align: center; }
+.history-period { display: flex; flex-wrap: wrap; gap: 4px; }
+.history-period a[aria-current="page"] { background: var(--panel); border-color: var(--rule-strong); }
+.history-dates h1 { min-width: 0; font-size: clamp(1.2rem, 4.5vw, 1.75rem); }
+.history-dates .btn { flex: none; }
+.history-note { margin-bottom: 12px; }
+.reading-age { margin: 8px 0; font-size: .875rem; color: var(--ink-2); }
 
 /* ---------- Buttons & inputs ---------- */
 .btn {
@@ -558,7 +564,11 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   .node-icon { width: 24px; height: 24px; }
 }
 @media (max-width: 420px) {
-  .freshness #freshnessText { display: none; }
+  .topbar-inner { gap: 8px; }
+  .freshness { font-size: .75rem; padding-inline: 8px; }
+  .freshness .dot { flex: none; }
+  .daynav { flex-wrap: wrap; }
+  .history-dates { flex-wrap: nowrap; }
   .readout + .readout { padding-inline-start: 10px; }
 }
 

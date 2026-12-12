@@ -6,6 +6,11 @@
   "private": true,
   "scripts": {
     "build": "node tools/build.mjs",
-    "start": "node tools/serve.mjs"
+    "start": "node tools/serve.mjs",
+    "test": "node --test tools/test-history.mjs",
+    "test:pages": "node tools/test-pages.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
   }
 }

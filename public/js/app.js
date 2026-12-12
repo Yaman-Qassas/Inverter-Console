@@ -1,9 +1,11 @@
 import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } from './api.js';
 import { lineChart, getZoom, setZoom, onZoom, redrawCharts } from './chart.js';
-const formatDayFraction = timeOfDay;
 import { gridTimeline, gridStreak, GRID_ON_VOLTS } from './grid.js';
-import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime } from './format.js';
+import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge } from './format.js';
 import { t, tn, tv, setLang, getLang, isRTL, locale } from './i18n.js';
+import { calendarDate, historyPeriod, shiftDate, summarizeHistory } from './history.js';
+
+const formatDayFraction = timeOfDay;
 
 // ---------------------------------------------------------------- state
 const store = {
@@ -30,6 +32,7 @@ const state = {
   sn: null,
   live: null,
   liveError: null,
+  seenAt: null,
   loading: false,
   today: null, // { date, points, at }
   settings: null, // { fields }
@@ -56,15 +59,11 @@ function noteReading(live) {
   } catch {
     /* ignore */
   }
-  if (!rec || rec.sig !== sig) {
-    let at = Date.now();
-    // First visit: a timestamp more than 14 h old can't be a timezone difference.
-    const t = parseLocal(live?.time);
-    if (!rec && t && Date.now() - t.getTime() > 14 * 3600_000) at = t.getTime();
-    rec = { sig, at };
+  if (rec?.sig !== sig || !isNum(rec.observedAt)) {
+    rec = { sig, observedAt: Date.now() };
     store.set(key, JSON.stringify(rec));
   }
-  state.seenAt = rec.at;
+  state.seenAt = rec.observedAt;
 }
 
 // "Today" as the inverter's clock sees it, so its day history lines up.
@@ -153,7 +152,7 @@ function signOut({ message = '', keepUsername = false } = {}) {
   setDemo(false);
   view?.destroy?.();
   view = null;
-  Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, today: null, yesterday: null, settings: null, values: {}, priorityTried: null });
+  Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, seenAt: null, today: null, yesterday: null, settings: null, values: {}, priorityTried: null });
   $('#banner').hidden = true;
   renderLogin({ message, username });
 }
@@ -165,18 +164,24 @@ function schedule() {
 
 async function refresh(manual = false) {
   if (state.loading || !state.api) return;
+  const { api, sn } = state;
+  const current = () => state.api === api && state.sn === sn;
   state.loading = true;
   setFreshness();
   try {
-    state.live = await state.api.live(state.sn);
+    const live = await api.live(sn);
+    if (!current()) return;
+    state.live = live;
     state.liveError = null;
     noteReading(state.live);
+    setFreshness();
     const today = deviceToday();
     if (!state.today || state.today.date !== today || Date.now() - state.today.at > 5 * 60_000 || manual) {
-      const d = await state.api.day(state.sn, today).catch(() => null);
-      if (d) state.today = { ...d, at: Date.now() };
+      const d = await api.day(sn, today).catch(() => null);
+      if (d && current()) state.today = { ...d, at: Date.now() };
     }
   } catch (err) {
+    if (!current()) return;
     if (err.kind === 'auth') {
       state.loading = false;
       return signOut({ message: t('{msg} Sign in again.', { msg: err.message }), keepUsername: true });
@@ -185,10 +190,12 @@ async function refresh(manual = false) {
     if (manual) toast(err.message, 'bad');
   } finally {
     state.loading = false;
-    setFreshness();
-    renderChrome();
-    view?.update?.();
-    schedule();
+    if (current()) {
+      setFreshness();
+      renderChrome();
+      view?.update?.();
+      schedule();
+    } else if (state.api) refresh(true);
   }
 }
 
@@ -196,24 +203,26 @@ async function refresh(manual = false) {
 function setFreshness() {
   const btn = $('#freshness');
   const text = $('#freshnessText');
-  if (state.loading && !state.live) {
-    btn.dataset.state = 'busy';
-    text.textContent = t('Loading');
-    return;
-  }
-  if (state.liveError && !state.live) {
-    btn.dataset.state = 'error';
-    text.textContent = t('Offline');
-    return;
-  }
-  const at = state.seenAt ? new Date(state.seenAt) : null;
-  const stale = at && Date.now() - at.getTime() > STALE_MS;
-  btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : 'ok';
-  text.textContent = at ? t('Updated {ago}', { ago: ago(at) }) : t('Live');
+  const note = $('#reading-age');
+  const age = readingAge(state.live?.time, state.seenAt);
+  const firstSeen = state.live && state.seenAt ? new Date(state.seenAt) : null;
+  const stale = Date.now() - (age?.date.getTime() ?? firstSeen?.getTime() ?? Date.now()) > STALE_MS;
+  const status = age
+    ? t('Reading {ago}', { ago: ago(age.date) })
+    : t(state.live ? 'Reading age unknown' : state.liveError ? 'Offline' : 'Loading');
+  const detail = age
+    ? t(age.approximate ? 'Reading {ago} (estimated)' : 'Reading {ago}', { ago: ago(age.date) })
+    : [status, firstSeen && t('First seen here {ago}.', { ago: ago(firstSeen) })].filter(Boolean).join(' · ');
+  btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : age ? 'ok' : '';
+  text.textContent = status;
+  const cadence = t('Inverter readings usually arrive every 5 minutes.');
   const clock = parseLocal(state.live?.time);
-  btn.title = at
-    ? [t('New readings arrived at {time}.', { time: clockTime(at) }), clock ? t('Inverter clock: {clock}.', { clock: clockDateTime(clock) }) : '', t('Click to refresh.')].filter(Boolean).join(' ')
-    : t('Refresh now');
+  btn.title = [detail, isNum(clock?.getTime()) && t('Inverter clock: {clock}.', { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
+  btn.setAttribute('aria-label', `${detail}. ${t('Refresh now')}`);
+  if (note) {
+    note.hidden = !state.live;
+    note.textContent = `${detail} · ${cadence}`;
+  }
 }
 setInterval(setFreshness, 30_000);
 
@@ -310,17 +319,21 @@ function switchLang(l) {
 function route() {
   view?.destroy?.();
   view = null;
-  // Plain #names only (e.g. #history, #history-2026-12-09) so links survive anywhere.
+  // Hash routes keep the history period and date on any static host.
   const hash = location.hash.slice(1);
   const params = new URLSearchParams();
-  const day = hash.match(/^history-(\d{4}-\d{2}-\d{2})$/);
-  if (day) params.set('date', day[1]);
-  const name = day ? 'history' : ['overview', 'history', 'controls', 'device'].includes(hash) ? hash : 'overview';
+  const historyRoute = hash.match(/^history-(?:(week|month)-)?(\d{4}-\d{2}-\d{2})$/);
+  if (historyRoute) {
+    params.set('period', historyRoute[1] || 'day');
+    params.set('date', historyRoute[2]);
+  }
+  const name = historyRoute ? 'history' : ['overview', 'history', 'controls', 'device'].includes(hash) ? hash : 'overview';
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   view = { overview: Overview, history: History, controls: Controls, device: Device }[name](params);
+  setFreshness();
   document.title = `${t({ overview: 'Overview', history: 'History', controls: 'Controls', device: 'Device' }[name])} | ${t('Inverter Console')}`;
   if (!route.first) main.focus({ preventScroll: true });
   route.first = false;
@@ -616,6 +629,7 @@ function Overview() {
       <div class="hero-state">
         <h1 class="hero-headline" id="headline"><span class="skeleton">${t('Reading the inverter')}</span></h1>
         <p class="hero-sub" id="subline">&nbsp;</p>
+        <p class="reading-age" id="reading-age" hidden></p>
         <div class="readouts">
           <div class="readout"><span class="readout-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery')}</span><span class="readout-value" id="r-soc">–</span><span class="readout-note" id="r-time"></span></div>
           <div class="readout"><span class="readout-label">${t('Power source order')}</span><span class="readout-text" id="r-order">–</span></div>
@@ -647,7 +661,7 @@ function Overview() {
     </section>
 
     <section class="panel" aria-labelledby="g-title">
-      <div class="panel-head"><h2 id="g-title">${t('Grid power')}</h2><p>${t("Times use the inverter's clock")}</p></div>
+      <div class="panel-head"><h2 id="g-title">${t('Grid power')}</h2><a class="btn ghost" href="#history-week-${deviceToday()}">${t('Outage history')}</a></div>
       <div id="g-body"><div class="skeleton" style="height:120px"></div></div>
     </section>
 
@@ -823,10 +837,19 @@ function renderReadings(m) {
 }
 
 // ---------------------------------------------------------------- History
+function historySwitcher(period, date) {
+  return [['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([key, label]) => {
+    const href = `#history-${key === 'day' ? '' : `${key}-`}${date}`;
+    return `<a class="btn ghost" href="${href}"${key === period ? ' aria-current="page"' : ''}>${t(label)}</a>`;
+  }).join('');
+}
+
 function History(params) {
   const today = deviceToday();
-  let date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : today;
-  if (date > today) date = today;
+  const selected = params.get('date');
+  let date = calendarDate(selected) && selected <= today ? selected : today;
+  const period = params.get('period') || 'day';
+  if (period !== 'day') return HistoryRange(period, date, today);
   let charts = [];
   let data = null;
   let showTable = false;
@@ -841,6 +864,7 @@ function History(params) {
 
   main.innerHTML = `
   <div class="stack">
+    <nav id="history-period" class="history-period" aria-label="${t('History period')}"></nav>
     <div class="daybar">
       <div class="daynav">
         <button class="btn icon flip-rtl" type="button" id="h-prev" aria-label="${t('Previous day')}">${ICON.prev}</button>
@@ -905,6 +929,7 @@ function History(params) {
 
   async function load() {
     const my = ++token;
+    $('#history-period').innerHTML = historySwitcher('day', date);
     $('#h-date').textContent = date === today ? t('Today') : pretty(date);
     $('#h-pick').value = date;
     $('#h-next').disabled = date >= today;
@@ -985,9 +1010,133 @@ function History(params) {
       }
     },
     destroy: () => {
+      token++;
       charts.forEach((c) => c.destroy());
       unZoom();
     },
+  };
+}
+
+function HistoryRange(period, date, today) {
+  const { start, nextStart, dates } = historyPeriod(period, date, today);
+  const last = dates.at(-1);
+  const api = state.api;
+  const sn = state.sn;
+  const loaded = new Map();
+  const controller = new AbortController();
+  let loading = false;
+  const rangeFormat = new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const outageFormat = new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const number = new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 });
+  const formatHours = (hours) => t('{h} h', { h: number.format(hours) });
+
+  main.innerHTML = `
+    <div class="stack">
+      <nav class="history-period" aria-label="${t('History period')}">${historySwitcher(period, date)}</nav>
+      <div class="daybar">
+        <div class="daynav history-dates">
+          <a class="btn icon flip-rtl" href="#history-${period}-${shiftDate(start, -1)}" aria-label="${t('Previous period')}">${ICON.prev}</a>
+          <h1>${rangeFormat.formatRange(calendarDate(start), calendarDate(last))}</h1>
+          ${nextStart <= today
+            ? `<a class="btn icon flip-rtl" href="#history-${period}-${nextStart}" aria-label="${t('Next period')}">${ICON.next}</a>`
+            : `<button class="btn icon flip-rtl" type="button" aria-label="${t('Next period')}" disabled>${ICON.next}</button>`}
+        </div>
+        <label class="daynav">${t('Pick a day')} <input class="input" id="hr-pick" type="date" max="${today}" value="${date}"></label>
+      </div>
+      <p id="hr-status" class="muted" role="status"></p>
+      <div id="hr-results" class="stack"></div>
+    </div>`;
+
+  $('#hr-pick').onchange = (event) => {
+    const picked = event.target.value;
+    if (calendarDate(picked) && picked <= today) location.hash = `history-${period}-${picked}`;
+  };
+
+  function coverage(hours, total) {
+    const pct = total > 0 ? Math.min(100, Math.floor(100 * hours / total + 1e-6)) : 0;
+    return t('{pct}% coverage', { pct });
+  }
+
+  function outageTime(offset) {
+    const minutes = Math.round(offset * 1440);
+    const day = shiftDate(start, Math.floor(minutes / 1440));
+    return `${outageFormat.format(calendarDate(day))} ${timeOfDay((minutes % 1440) / 1440)}`;
+  }
+
+  function draw() {
+    const lastPoints = loaded.get(last)?.points || [];
+    const end = last === today ? deviceNowF(last, lastPoints) : 1;
+    const days = dates.map((date) => loaded.get(date) || { date });
+    const { energy, timeline, hours } = summarizeHistory(days, end);
+    const energyStat = (label, color, totals) => `<div>
+      <span class="stat-label"><i class="swatch" style="--c:${color}"></i>${t(label)}</span>
+      <span class="stat-value">${totals.hours ? `${kwh(totals.kwh)}<small>kWh</small>` : '–'}</span>
+      <span class="stat-note">${coverage(totals.hours, hours)}</span>
+    </div>`;
+    const gridHours = timeline.on + timeline.off;
+    const outages = Array.from(timeline.outages).reverse().map((outage) => {
+      const day = shiftDate(start, Math.floor(outage.from + 1e-9));
+      return `<li>
+        <span class="when num">${outageTime(outage.from)} – ${outageTime(outage.to)}</span>
+        <span class="dur num">${formatHours((outage.to - outage.from) * 24)}</span>
+        <a class="linkbtn" href="#history-${day}">${t('View day')}</a>
+      </li>`;
+    });
+    const empty = t(gridHours ? 'No outages recorded in this period.' : 'No grid data for this period.');
+    $('#hr-results').innerHTML = `
+      <section class="panel today" aria-label="${t('Period totals')}">
+        ${energyStat('Solar made', C.solar, energy.pv)}
+        ${energyStat('From grid (estimated)', C.grid, energy.grid)}
+        <div><span class="stat-label">${t('Out|total')}</span><span class="stat-value">${gridHours ? formatHours(timeline.off) : '–'}</span>
+          <span class="stat-note">${coverage(gridHours, hours)}</span></div>
+        <div><span class="stat-label">${t('No grid data')}</span><span class="stat-value">${formatHours(timeline.unknown)}</span></div>
+      </section>
+      <section class="panel" aria-labelledby="hr-outages">
+        <div class="panel-head"><h2 id="hr-outages">${t('Outage history')}</h2></div>
+        <p class="muted history-note">${t('Outage times are estimated from grid readings. Gaps may hide or split outages.')}</p>
+        <ul class="outages">${outages.join('') || `<li class="none">${empty}</li>`}</ul>
+      </section>`;
+  }
+
+  async function load() {
+    loading = true;
+    const status = $('#hr-status');
+    status.hidden = false;
+    $('#hr-results').setAttribute('aria-busy', 'true');
+    const pending = dates.filter((day) => !loaded.has(day)).reverse();
+    let failure;
+    for (const day of pending) {
+      status.textContent = t('Loading history ({loaded}/{total} days)…', { loaded: loaded.size, total: dates.length });
+      try {
+        const data = await api.day(sn, day);
+        if (controller.signal.aborted) return;
+        loaded.set(day, data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        failure = err;
+        if (err.kind === 'network' || err.kind === 'auth') break;
+      }
+    }
+    loading = false;
+    $('#hr-results').removeAttribute('aria-busy');
+    status.hidden = !failure;
+    if (failure) {
+      const missing = dates.length - loaded.size;
+      status.innerHTML = `${t(missing === 1 ? 'Could not load one day.' : 'Could not load {n} days.', { n: missing })} <button type="button" class="btn ghost">${t('Try again')}</button>`;
+      status.querySelector('button').onclick = load;
+    }
+    draw();
+  }
+
+  load();
+  return {
+    update() {
+      if (!loading && state.today?.date === last && loaded.get(last)?.points !== state.today.points) {
+        loaded.set(last, state.today);
+        draw();
+      }
+    },
+    destroy: () => controller.abort(),
   };
 }
 
@@ -1394,6 +1543,7 @@ function Device() {
     state.sn = e.target.value;
     store.set('wpc.sn', state.sn);
     state.live = null;
+    state.seenAt = null;
     state.today = null;
     state.yesterday = null;
     state.settings = null;

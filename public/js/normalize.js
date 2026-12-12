@@ -3,6 +3,8 @@
 // Power", "PV1 Charging Power", "bt_input_power"...), so matching is by
 // pattern on both the title and the id.
 
+import { GRID_ON_VOLTS } from './grid.js';
+
 const num = (v) => {
   if (v === null || v === undefined) return null;
   const n = parseFloat(String(v).replace(',', '.'));
@@ -86,7 +88,7 @@ export function extractMetrics(readings) {
   if (m.gridPower == null) {
     // Not reported by most Voltronic collectors; estimate from the balance.
     const est = (m.loadPower || 0) + Math.max(0, m.batteryPower || 0) - (m.pvPower || 0) - Math.max(0, -(m.batteryPower || 0));
-    const gridLive = m.gridVoltage == null || m.gridVoltage > 90;
+    const gridLive = m.gridVoltage == null || m.gridVoltage >= GRID_ON_VOLTS;
     m.gridPower = gridLive ? Math.max(0, Math.round(est)) : 0;
     m.gridPowerEstimated = true;
   }
@@ -114,11 +116,13 @@ export function buildDay({ titles, rows }) {
     const m = extractMetrics(readings);
     const t = timeIdx >= 0 ? String(row[timeIdx]).trim().replace(' ', 'T') : null;
     if (!t) continue;
+    const gridDown = m.gridVoltage != null && m.gridVoltage < GRID_ON_VOLTS;
+    const canEstimateGrid = gridDown || (m.loadPower != null && m.pvPower != null);
     points.push({
       t,
       pv: m.pvPower ?? null,
       load: m.loadPower ?? null,
-      grid: m.gridPower ?? null,
+      grid: !m.gridPowerEstimated || canEstimateGrid ? m.gridPower ?? null : null,
       soc: m.batterySoc ?? null,
       bv: m.batteryVoltage ?? null,
       bp: m.batteryPower ?? null,

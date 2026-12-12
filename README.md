@@ -18,7 +18,9 @@ talks directly to the WatchPower cloud, so there is no server to set up.
   time range, or use the quick ranges (Last 3 h, 06–12, …). Double-click or *Show whole day*
   resets. Tap Solar, Home, Grid or Battery above the chart to show or hide that line, and
   the scale adjusts to what's left. Your choice is remembered.
-- **History**: browse any day, view a table or download a CSV.
+- In **History**, browse any day, view a table or download a CSV. Choose **Week** or **Month**
+  for solar generation, estimated grid energy, outage hours and a dated outage list.
+  Coverage indicates the share of the period with readings for each total.
 - **Controls**: pick an output priority ("Solar, battery, then grid") or a charging
   mode. Each option is explained in plain words, and every change asks you to confirm
   and reports what the inverter says back. All other settings the inverter exposes
@@ -50,8 +52,8 @@ Then sign in with the same username and password you use in the WatchPower app, 
 ## Host it on GitHub Pages
 
 This gives you a permanent `https://` address that works on your phone from anywhere.
-The repository includes a workflow (`.github/workflows/pages.yml`) that publishes the app
-every time you push.
+The repository includes a workflow (`.github/workflows/pages.yml`) that tests the app on
+pull requests to `main` and publishes `public/` after the test passes on `main`.
 
 1. On GitHub, create a new repository, for example `inverter-console`. Make it **Public**:
    GitHub Pages on a free account only works for public repositories. That's safe here,
@@ -73,7 +75,13 @@ every time you push.
    On your phone, open it, sign in with *Remember me* ticked, then use
    *Add to Home Screen* to get an app icon.
 
-To update it later, push your changes; the site redeploys by itself.
+To update it later, push or merge your changes to `main`.
+
+The Pages smoke test opens the console in Chromium, enters demo mode, and checks the
+History table and CSV download. It uses Node.js 24 in CI and runs without a WatchPower
+account. To run it locally with Node.js 20 or later, start the app with `npm start`. In a
+second terminal, run `npm ci`, `npx playwright install --only-shell chromium`, and
+`npm run test:pages`.
 
 ## Use it on Android
 
@@ -125,9 +133,10 @@ Files:
 
 ## Notes and limits
 
-- **"No new readings" warning.** The datalogger's clock and timezone are often wrong, so the
-  console doesn't trust the cloud's timestamp. It watches for the readings to change and
-  warns only if nothing new has arrived for 20 minutes. The Device tab shows the inverter's clock.
+- **Reading age.** The dashboard shows how long ago the inverter recorded the displayed reading.
+  If the timestamp has no timezone, the app estimates the age using your device's timezone when
+  the times agree. If the timestamp is unusable, it shows when the browser first saw the reading.
+  The console separately warns when it has observed no new readings for 20 minutes.
 - **Watts or kilowatts.** Power is shown in watts (3,780 W) by default; switch to kilowatts on the Device tab.
 - **Data arrives every few minutes.** The datalogger uploads about every 5 minutes, so the
   dashboard can't be more current than that.

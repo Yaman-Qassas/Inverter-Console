@@ -29,12 +29,33 @@ export const duration = (hours, opts) => durationText(hours, opts);
 export function ago(date) {
   const s = Math.max(0, (Date.now() - date.getTime()) / 1000);
   if (s < 60) return t('just now');
-  if (s < 86400) return t('{d} ago', { d: durationText(s / 3600, { gen: true }) });
-  return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  return t('{d} ago', { d: durationText(Math.floor(s / 60) / 60, { gen: true }) });
 }
 
 export const parseLocal = (s) => (s ? new Date(String(s).replace(' ', 'T')) : null);
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export function normalizeReadingTime(raw) {
+  if (raw == null || raw === '') return null;
+  const text = String(raw).trim();
+  if (typeof raw === 'number' || /^\d{10,13}$/.test(text)) {
+    const n = Number(text);
+    const date = new Date(Math.abs(n) < 1e12 ? n * 1000 : n);
+    return isNum(date.getTime()) && n > 0 ? date.toISOString() : null;
+  }
+  return text.replace(' ', 'T');
+}
+
+export function readingAge(time, firstSeen, now = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time || '')) return null;
+  const date = parseLocal(time);
+  const stamp = date.getTime();
+  if (!isNum(stamp) || stamp > now) return null;
+  const approximate = !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
+  // A large difference at first observation may be a clock or timezone mismatch.
+  if (approximate && (stamp > firstSeen || firstSeen - stamp > 45 * 60_000)) return null;
+  return { date, approximate };
+}
 // ---- time of day: 24-hour (13:45) or 12-hour (1:45 PM / 1:45 م) ----
 let clock24 = true;
 export const setClockFormat = (c) => (clock24 = c !== '12');
@@ -82,13 +103,19 @@ export function esc(s) {
 
 // Energy in kWh from 5-minute style samples (trapezoid, gaps > 20 min skipped).
 export function integrate(points, key) {
+  return energySummary(points, key).kwh;
+}
+
+export function energySummary(points, key, time = (p) => parseLocal(p.t)) {
   let wh = 0;
+  let hours = 0;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i];
     if (!isNum(a[key]) || !isNum(b[key])) continue;
-    const dt = (parseLocal(b.t) - parseLocal(a.t)) / 3600000;
-    if (dt <= 0 || dt > 1 / 3) continue;
+    const dt = (time(b) - time(a)) / 3600000;
+    if (!isNum(dt) || dt <= 0 || dt > 1 / 3) continue;
+    hours += dt;
     wh += ((a[key] + b[key]) / 2) * dt;
   }
-  return wh / 1000;
+  return { kwh: wh / 1000, hours };
 }
