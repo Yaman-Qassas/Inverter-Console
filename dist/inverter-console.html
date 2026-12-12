@@ -298,6 +298,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 
 /* ---------- Today strip ---------- */
 .today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.today.summary-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .today > div { padding: 16px clamp(14px, 2vw, 22px); display: grid; gap: 2px; align-content: start; }
 .today > div + div { border-inline-start: 1px solid var(--rule); }
 .stat-label { display: flex; gap: 6px; align-items: center; font-size: .875rem; color: var(--ink-2); }
@@ -330,8 +331,6 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .875rem; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend .swatch.dashed { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 6px); height: 3px; width: 14px; border-radius: 0; }
-.chart-sub { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
-.chart-sub h3 { font-size: .9375rem; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
 .empty { display: grid; place-items: center; text-align: center; gap: 6px; padding: 40px 12px; color: var(--ink-2); }
 
 /* ---------- Chart controls ---------- */
@@ -412,6 +411,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .daybar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .daynav { display: flex; align-items: center; gap: 6px; }
 .daynav h1 { font-family: var(--font-num); font-size: 1.75rem; min-width: 12ch; text-align: center; }
+.history-views { display: flex; flex-wrap: wrap; gap: 4px; justify-self: start; padding: 3px; background: var(--panel-2); border: 1px solid var(--rule); border-radius: 12px; }
+.history-views .btn { min-height: 44px; }
+.history-views a[aria-current="page"] { background: var(--panel); box-shadow: var(--shadow); }
 .history-period { display: flex; flex-wrap: wrap; gap: 4px; }
 .history-period a[aria-current="page"] { background: var(--panel); border-color: var(--rule-strong); }
 .history-dates :is(h1, h2) { min-width: 0; font-family: var(--font-num); font-size: clamp(1.2rem, 4.5vw, 1.75rem); text-align: center; }
@@ -420,12 +422,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .reading-age { margin: 8px 0; font-size: .875rem; color: var(--ink-2); }
 .clock-correction { display: flex; flex-wrap: wrap; gap: 8px; }
 .clock-correction .input { width: 7rem; }
-.overview-layout { padding: 10px 16px; }
-.overview-layout summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
-.overview-layout p { margin: 8px 0; }
-.overview-layout ul { list-style: none; padding: 0; margin: 0 0 12px; }
-.overview-layout li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
-.overview-layout label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.layout-controls { padding: 10px 16px; }
+.layout-controls summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
+.layout-controls p { margin: 8px 0; }
+.layout-controls ul { list-style: none; padding: 0; margin: 0 0 12px; }
+.layout-controls li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.layout-controls label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .section-moves { display: flex; gap: 6px; flex: none; }
 .section-moves .btn { width: 44px; min-height: 44px; }
 
@@ -579,7 +581,7 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   .today > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
   .setting { grid-template-columns: 1fr; }
   /* Let charts run into the panel's side padding. */
-  .panel > .chart, .chart-sub > .chart { margin-inline: -12px; }
+  .panel > .chart { margin-inline: -12px; }
   .setting-edit .select, .setting-edit .input { flex: 1; max-width: none; min-width: 0; }
   .flow { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1.05fr) 14px minmax(0, 1fr); }
   .node { padding: 10px 4px; }
@@ -668,9 +670,6 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
         <a href="#history" data-tab="history">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span data-i18n="History">History</span></a>
-        <a href="#outages" data-tab="outages">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5m0 3v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span data-i18n="Outages">Outages</span></a>
         <a href="#controls" data-tab="controls">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v6m0 4v6m7-16v2m0 4v10m7-16v10m0 4v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="8" r="2.2"/><circle cx="19" cy="16" r="2.2"/></svg>
           <span data-i18n="Controls">Controls</span></a>
@@ -876,8 +875,8 @@ const AR = {
   'Running on grid power': 'المنزل يعمل على كهرباء الشبكة',
   'Standing by': 'في وضع الاستعداد',
   'The house is using {p}.': 'استهلاك المنزل الآن {p}.',
-  'Battery is at {soc}, charging at {p}.': 'البطارية عند {soc} وتُشحن بقدرة {p}.',
-  'Battery is at {soc}, charging at {p} (full in about {d}).': 'البطارية عند {soc} وتُشحن بقدرة {p}، وتمتلئ خلال {d} تقريبًا.',
+  'Battery is at {soc}, charging at {p}.': 'البطارية عند {soc} وتُشحن باستطاعة {p}.',
+  'Battery is at {soc}, charging at {p} (full in about {d}).': 'البطارية عند {soc} وتُشحن باستطاعة {p}، وتمتلئ خلال {d} تقريبًا.',
   'Battery is at {soc}.': 'البطارية عند {soc}.',
   'Battery is at {soc}, about {d} left at this rate.': 'البطارية عند {soc}، وتكفي لنحو {d} بهذا المعدل.',
   'Battery is at {soc}, resting.': 'البطارية عند {soc}، دون شحن أو تفريغ.',
@@ -897,7 +896,7 @@ const AR = {
   Home: 'المنزل',
   Grid: 'الشبكة',
   'No grid power': 'لا توجد كهرباء',
-  '{pct} of capacity': '{pct} من القدرة',
+  '{pct} of capacity': '{pct} من الاستطاعة الاسمية',
   Charging: 'قيد الشحن',
   Discharging: 'قيد التفريغ',
 
@@ -915,8 +914,8 @@ const AR = {
   "Of today's use from sun and battery": 'من استهلاك اليوم غطّته الشمس والبطارية',
 
   // charts
-  'Power today': 'القدرة اليوم',
-  'Battery level': 'مستوى شحن البطارية',
+  'Power today': 'الاستطاعة اليوم',
+  'Battery level': 'نسبة شحن البطارية',
   'Lines shown on the chart': 'الخطوط الظاهرة في الرسم',
   '+ charging, − discharging': '+ شحن، − تفريغ',
   'Show or hide this line': 'إظهار هذا الخط أو إخفاؤه',
@@ -966,11 +965,14 @@ const AR = {
   'Outage history': 'سجل الانقطاعات',
   'Recorded outages': 'الانقطاعات المسجّلة',
   'Customize overview': 'تخصيص النظرة العامة',
+  'Customize history': 'تخصيص السجل',
+  'History views': 'أقسام السجل',
   'Use the arrows to move sections. Uncheck a section to hide it.': 'استخدم الأسهم لتغيير ترتيب الأقسام، وأزل علامة الاختيار عن أي قسم لإخفائه.',
   'Restore default layout': 'استعادة الترتيب الافتراضي',
-  'All sections are hidden. Open Customize overview to show them again.': 'كل الأقسام مخفية. افتح تخصيص النظرة العامة لإظهارها مجددًا.',
+  'All sections are hidden. Open the layout settings to show them again.': 'كل الأقسام مخفية. افتح خيارات التخصيص لإظهارها مجددًا.',
   'Inverter status and energy flow': 'حالة الإنفرتر وتدفّق الطاقة',
-  'Power and battery charts': 'مخططات القدرة والبطارية',
+  'Power chart': 'رسم الاستطاعة',
+  'Grid availability': 'توفّر كهرباء الشبكة',
   'Move {section} up': 'نقل {section} إلى الأعلى',
   'Move {section} down': 'نقل {section} إلى الأسفل',
   'History period': 'الفترة الزمنية للسجل',
@@ -997,16 +999,16 @@ const AR = {
   // readings
   'Live readings': 'القراءات الحالية',
   'All readings': 'كل القراءات',
-  Power: 'القدرة',
+  Power: 'الاستطاعة',
   Current: 'التيار',
   Status: 'الحالة',
   Charge: 'نسبة الشحن',
   'Charging current': 'تيار الشحن',
   'Discharge current': 'تيار التفريغ',
-  'Power (estimated)': 'القدرة (تقديرية)',
+  'Power (estimated)': 'الاستطاعة (تقديرية)',
   Frequency: 'التردد',
   'Output to home': 'الخرج إلى المنزل',
-  'Apparent power': 'القدرة الظاهرية',
+  'Apparent power': 'الاستطاعة الظاهرية',
   Load: 'نسبة الحمل',
   'Inverter temperature': 'حرارة الإنفرتر',
 
@@ -1020,6 +1022,7 @@ const AR = {
   'Day totals': 'إجماليات اليوم',
   'Battery voltage': 'جهد البطارية',
   Readings: 'القراءات',
+  'Readings table': 'جدول القراءات',
   'Nothing to download for this day.': 'لا توجد بيانات لتنزيلها في هذا اليوم.',
   Today: 'اليوم',
   "Couldn't load this day": 'تعذّر تحميل هذا اليوم',
@@ -1038,7 +1041,7 @@ const AR = {
   Time: 'الوقت',
   'Grid (est.)': 'الشبكة (تقديري)',
   'Battery V': 'جهد البطارية',
-  'Battery power': 'قدرة البطارية',
+  'Battery power': 'استطاعة البطارية',
 
   // controls
   'What powers the house': 'مصدر تشغيل المنزل',
@@ -1118,7 +1121,7 @@ const AR = {
   '5 minutes': '5 دقائق',
   'The datalogger uploads about every 5 minutes, so faster checks only catch new uploads sooner.':
     'يرسل جهاز الواي فاي البيانات كل 5 دقائق تقريبًا، لذا فالتحقق الأسرع يلتقط القراءات الجديدة أبكر فقط.',
-  'Show power as': 'وحدة عرض القدرة',
+  'Show power as': 'وحدة عرض الاستطاعة',
   Watts: 'واط',
   Kilowatts: 'كيلوواط',
   Appearance: 'المظهر',
@@ -1143,7 +1146,7 @@ const AR = {
   'Serial number': 'الرقم التسلسلي',
   'Datalogger PN': 'رقم جهاز الواي فاي (PN)',
   Model: 'الطراز',
-  'Rated power': 'القدرة الاسمية',
+  'Rated power': 'الاستطاعة الاسمية',
   'Battery system': 'نظام البطارية',
   Firmware: 'البرنامج الثابت',
   'Device code': 'رمز الجهاز',
@@ -1259,19 +1262,19 @@ const NAMES = {
   'grid frequency': 'تردد الشبكة',
   'pv input voltage': 'جهد الألواح',
   'pv input current': 'تيار الألواح',
-  'pv input power': 'قدرة الألواح',
-  'pv1 input power': 'قدرة الألواح 1',
-  'pv2 input power': 'قدرة الألواح 2',
+  'pv input power': 'استطاعة الألواح',
+  'pv1 input power': 'استطاعة الألواح 1',
+  'pv2 input power': 'استطاعة الألواح 2',
   'battery voltage': 'جهد البطارية',
   'battery capacity': 'نسبة شحن البطارية',
   'battery charging current': 'تيار شحن البطارية',
   'battery discharge current': 'تيار تفريغ البطارية',
   'ac output voltage': 'جهد الخرج',
   'ac output frequency': 'تردد الخرج',
-  'ac output apparent power': 'القدرة الظاهرية للخرج',
-  'output apparent power': 'القدرة الظاهرية للخرج',
-  'ac output active power': 'القدرة الفعلية للخرج',
-  'output active power': 'القدرة الفعلية للخرج',
+  'ac output apparent power': 'الاستطاعة الظاهرية للخرج',
+  'output apparent power': 'الاستطاعة الظاهرية للخرج',
+  'ac output active power': 'الاستطاعة الفعلية للخرج',
+  'output active power': 'الاستطاعة الفعلية للخرج',
   'output load percent': 'نسبة الحمل',
   'ac output load': 'نسبة الحمل',
   'inverter heat sink temperature': 'حرارة المبدد الحراري',
@@ -1284,10 +1287,10 @@ const NAMES = {
   'main cpu version': 'إصدار المعالج الرئيسي',
   'secondary cpu version': 'إصدار المعالج الثانوي',
   'rated battery voltage': 'الجهد الاسمي للبطارية',
-  'nominal output active power': 'القدرة الفعلية الاسمية',
-  'nonimal output active power': 'القدرة الفعلية الاسمية',
-  'nominal output apparent power': 'القدرة الظاهرية الاسمية',
-  'nonimal output apparent power': 'القدرة الظاهرية الاسمية',
+  'nominal output active power': 'الاستطاعة الفعلية الاسمية',
+  'nonimal output active power': 'الاستطاعة الفعلية الاسمية',
+  'nominal output apparent power': 'الاستطاعة الظاهرية الاسمية',
+  'nonimal output apparent power': 'الاستطاعة الظاهرية الاسمية',
   'nominal ac voltage': 'الجهد الاسمي',
   'nominal ac current': 'التيار الاسمي',
   'nominal output voltage': 'جهد الخرج الاسمي',
@@ -3260,19 +3263,21 @@ function route() {
   // Hash routes keep the history period and date on any static host.
   const hash = location.hash.slice(1);
   const params = new URLSearchParams();
-  const historyRoute = hash.match(/^(history|outages)-(?:(week|month)-)?(\d{4}-\d{2}-\d{2})$/);
+  const historyRoute = hash.match(/^(history-outages|history|outages)-(?:(week|month)-)?(\d{4}-\d{2}-\d{2})$/);
   if (historyRoute) {
     params.set('period', historyRoute[2] || 'day');
     params.set('date', historyRoute[3]);
   }
-  const name = historyRoute?.[1] || (['overview', 'history', 'outages', 'controls', 'device'].includes(hash) ? hash : 'overview');
+  const path = historyRoute?.[1] || hash;
+  const isOutages = path === 'history-outages' || path === 'outages';
+  const name = isOutages ? 'history' : ['overview', 'history', 'controls', 'device'].includes(path) ? path : 'overview';
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  view = { overview: Overview, history: History, outages: OutageHistory, controls: Controls, device: Device }[name](params);
+  view = { overview: Overview, history: isOutages ? OutageHistory : History, controls: Controls, device: Device }[name](params);
   setFreshness();
-  document.title = `${t({ overview: 'Overview', history: 'History', outages: 'Outage history', controls: 'Controls', device: 'Device' }[name])} | ${t('Inverter Console')}`;
+  document.title = `${t({ overview: 'Overview', history: isOutages ? 'Outage history' : 'History', controls: 'Controls', device: 'Device' }[name])} | ${t('Inverter Console')}`;
   if (!route.first) main.focus({ preventScroll: true });
   route.first = false;
   window.scrollTo(0, 0);
@@ -3548,65 +3553,78 @@ function gridPanelHTML(g, { isToday, zoomGroup }) {
     <h3 class="outage-title">${t('Outages|heading')}</h3>
     <ul class="outages">${outageRows}</ul>`;
 }
-function wireGridPanel(root, zoomGroup) {
+function wireGridPanel(root, zoomGroup, showPowerChart) {
   root.querySelectorAll('[data-zoom-outage]').forEach((b) => {
     b.onclick = () => {
       const [a, c] = b.dataset.zoomOutage.split(',').map(Number);
       const pad = Math.max(30 / 1440, (c - a) * 0.4);
-      if (zoomGroup === 'today' && $('[data-overview-section="charts"]')?.hidden) {
-        setZoom('hist', { from: a - pad, to: c + pad });
-        location.hash = `history-${state.today?.date || deviceToday()}`;
-        return;
-      }
+      showPowerChart();
       setZoom(zoomGroup, { from: a - pad, to: c + pad });
       document.getElementById(zoomGroup === 'today' ? 'pt-title' : 'hp-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
   });
 }
 
-// ---------------------------------------------------------------- Overview
-function customizeOverview() {
-  const labels = {
-    status: 'Inverter status and energy flow', totals: 'Today so far', charts: 'Power and battery charts',
-    grid: 'Grid power', readings: 'Live readings',
-  };
-  const defaults = Object.keys(labels);
-  const saved = state.prefs.overviewLayout;
+function layoutControls(summary) {
+  return `<details class="panel layout-controls">
+      <summary>${t(summary)}</summary>
+      <p class="muted">${t('Use the arrows to move sections. Uncheck a section to hide it.')}</p>
+      <ul data-layout-options></ul>
+      <button class="btn" data-layout-reset type="button">${t('Restore default layout')}</button>
+    </details>
+    <p data-layout-empty class="muted" hidden>${t('All sections are hidden. Open the layout settings to show them again.')}</p>`;
+}
+
+function customizeLayout(container, prefKey, { defaultHidden = [], onChange } = {}) {
+  const panels = new Map(Array.from(container.children, (panel) => [panel.dataset.layoutSection, panel]));
+  const defaults = [...panels.keys()];
+  const saved = state.prefs[prefKey];
   const order = Array.isArray(saved?.order) ? saved.order.filter((key) => defaults.includes(key)) : [];
-  const layout = { order: [...new Set([...order, ...defaults])], hidden: new Set(Array.isArray(saved?.hidden) ? saved.hidden : []) };
-  const container = $('#overview-sections');
-  const options = $('#overview-options');
-  const panels = Object.fromEntries(Array.from(container.children, (panel) => [panel.dataset.overviewSection, panel]));
+  const layout = { order: [...new Set(order)], hidden: new Set(Array.isArray(saved?.hidden) ? saved.hidden : defaultHidden) };
+  defaults.forEach((key, index) => {
+    if (!layout.order.includes(key)) layout.order.splice(layout.order.indexOf(defaults[index - 1]) + 1, 0, key);
+  });
+  const options = $('[data-layout-options]');
 
   function apply() {
     for (const key of layout.order) {
-      panels[key].hidden = layout.hidden.has(key);
-      container.append(panels[key]);
+      const panel = panels.get(key);
+      panel.hidden = layout.hidden.has(key);
+      container.append(panel);
     }
-    $('#overview-empty').hidden = layout.order.some((key) => !layout.hidden.has(key));
+    $('[data-layout-empty]').hidden = layout.order.some((key) => !layout.hidden.has(key));
   }
   function drawOptions() {
-    options.innerHTML = layout.order.map((key, index) => `
+    options.innerHTML = layout.order.map((key, index) => {
+      const label = t(panels.get(key).dataset.layoutLabel);
+      return `
       <li>
-        <label><input type="checkbox" data-section-visible="${key}" ${layout.hidden.has(key) ? '' : 'checked'}> ${t(labels[key])}</label>
+        <label><input type="checkbox" data-section-visible="${key}" ${layout.hidden.has(key) ? '' : 'checked'}> ${label}</label>
         <div class="section-moves">
-          <button class="btn icon" type="button" data-section="${key}" data-move="-1" aria-label="${esc(t('Move {section} up', { section: t(labels[key]) }))}" ${index === 0 ? 'disabled' : ''}>↑</button>
-          <button class="btn icon" type="button" data-section="${key}" data-move="1" aria-label="${esc(t('Move {section} down', { section: t(labels[key]) }))}" ${index === layout.order.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="btn icon" type="button" data-section="${key}" data-move="-1" aria-label="${esc(t('Move {section} up', { section: label }))}" ${index === 0 ? 'disabled' : ''}>↑</button>
+          <button class="btn icon" type="button" data-section="${key}" data-move="1" aria-label="${esc(t('Move {section} down', { section: label }))}" ${index === layout.order.length - 1 ? 'disabled' : ''}>↓</button>
         </div>
-      </li>`).join('');
+      </li>`;
+    }).join('');
   }
   function save() {
-    state.prefs.overviewLayout = { order: layout.order, hidden: layout.order.filter((key) => layout.hidden.has(key)) };
+    state.prefs[prefKey] = { order: layout.order, hidden: layout.order.filter((key) => layout.hidden.has(key)) };
     savePrefs();
     apply();
+    onChange?.();
+  }
+  function setVisible(key, visible) {
+    if (visible === !layout.hidden.has(key)) return;
+    if (visible) layout.hidden.delete(key);
+    else layout.hidden.add(key);
+    $(`[data-section-visible="${key}"]`, options).checked = visible;
+    save();
   }
 
   options.onchange = (event) => {
     const key = event.target.dataset.sectionVisible;
     if (!key) return;
-    if (event.target.checked) layout.hidden.delete(key);
-    else layout.hidden.add(key);
-    save();
+    setVisible(key, event.target.checked);
   };
   options.onclick = (event) => {
     const button = event.target.closest('button[data-move]');
@@ -3620,29 +3638,25 @@ function customizeOverview() {
     const next = $(`[data-section="${key}"][data-move="${button.dataset.move}"]`, options);
     (next.disabled ? $(`[data-section-visible="${key}"]`, options) : next).focus();
   };
-  $('#overview-reset').onclick = () => {
+  $('[data-layout-reset]').onclick = () => {
     layout.order = [...defaults];
-    layout.hidden.clear();
+    layout.hidden = new Set(defaultHidden);
     save();
     drawOptions();
   };
 
   apply();
   drawOptions();
+  return { isVisible: (key) => !layout.hidden.has(key), setVisible };
 }
 
+// ---------------------------------------------------------------- Overview
 function Overview() {
   main.innerHTML = `
   <div class="stack">
-    <details class="panel overview-layout">
-      <summary>${t('Customize overview')}</summary>
-      <p class="muted">${t('Use the arrows to move sections. Uncheck a section to hide it.')}</p>
-      <ul id="overview-options"></ul>
-      <button class="btn" id="overview-reset" type="button">${t('Restore default layout')}</button>
-    </details>
-    <p id="overview-empty" class="muted" hidden>${t('All sections are hidden. Open Customize overview to show them again.')}</p>
+    ${layoutControls('Customize overview')}
     <div class="stack" id="overview-sections">
-    <section class="panel hero" data-overview-section="status" aria-labelledby="headline">
+    <section class="panel hero" data-layout-section="status" data-layout-label="Inverter status and energy flow" aria-labelledby="headline">
       <div class="hero-state">
         <h1 class="hero-headline" id="headline"><span class="skeleton">${t('Reading the inverter')}</span></h1>
         <p class="hero-sub" id="subline">&nbsp;</p>
@@ -3665,31 +3679,37 @@ function Overview() {
       </div>
     </section>
 
-    <section class="panel today" data-overview-section="totals" aria-label="${t('Today so far')}" id="today"></section>
+    <section class="panel today" data-layout-section="totals" data-layout-label="Today so far" aria-label="${t('Today so far')}" id="today"></section>
 
-    <section class="panel" data-overview-section="charts" aria-labelledby="pt-title">
+    <section class="panel" data-layout-section="charts" data-layout-label="Power today" aria-labelledby="pt-title">
       <div class="panel-head">
         <h2 id="pt-title">${t('Power today')}</h2>
         ${legendHTML()}
       </div>
       ${zoomBarHTML('today')}
       <div id="c-power"></div>
-      <div class="chart-sub"><h3>${t('Battery level')}</h3><div id="c-soc"></div></div>
+    </section>
+    <section class="panel" data-layout-section="battery-level" data-layout-label="Battery level" aria-labelledby="c-soc-title">
+      <div class="panel-head"><h2 id="c-soc-title">${t('Battery level')}</h2></div><div id="c-soc"></div>
     </section>
 
-    <section class="panel" data-overview-section="grid" aria-labelledby="g-title">
-      <div class="panel-head"><h2 id="g-title">${t('Grid power')}</h2><a class="btn ghost" href="#outages">${t('Outage history')}</a></div>
+    <section class="panel" data-layout-section="grid" data-layout-label="Grid power" aria-labelledby="g-title">
+      <div class="panel-head"><h2 id="g-title">${t('Grid power')}</h2><a class="btn ghost" href="#history-outages">${t('Outage history')}</a></div>
       <div id="g-body"><div class="skeleton" style="height:120px"></div></div>
     </section>
 
-    <section class="panel" data-overview-section="readings" aria-labelledby="rd-title">
+    <section class="panel" data-layout-section="readings" data-layout-label="Live readings" aria-labelledby="rd-title">
       <div class="panel-head"><h2 id="rd-title">${t('Live readings')}</h2><a class="btn ghost" href="#device">${t('All readings')}</a></div>
       <div class="readings" id="readings"></div>
     </section>
     </div>
   </div>`;
 
-  customizeOverview();
+  const saved = state.prefs.overviewLayout;
+  if (Array.isArray(saved?.order) && !saved.order.includes('battery-level') && Array.isArray(saved.hidden) && saved.hidden.includes('charts')) {
+    saved.hidden = [...new Set([...saved.hidden, 'battery-level'])];
+  }
+  const layout = customizeLayout($('#overview-sections'), 'overviewLayout');
   let charts = [];
   let chartsKey = '';
   wireLegend(main);
@@ -3702,7 +3722,7 @@ function Overview() {
   function renderGrid() {
     if (!state.today) return;
     $('#g-body').innerHTML = gridPanelHTML(todayGrid(), { isToday: true, zoomGroup: 'today' });
-    wireGridPanel($('#g-body'), 'today');
+    wireGridPanel($('#g-body'), 'today', () => layout.setVisible('charts', true));
   }
 
   function update() {
@@ -3856,6 +3876,13 @@ function renderReadings(m) {
 }
 
 // ---------------------------------------------------------------- History
+function historyViews(period, date, tab = 'history') {
+  const reading = `#history-${period === 'day' ? '' : `${period}-`}${date}`;
+  const outages = `#history-outages-${period === 'day' ? 'week' : period}-${date}`;
+  return `<a class="btn ghost" href="${reading}"${tab === 'history' ? ' aria-current="page"' : ''}>${t('Readings')}</a>
+    <a class="btn ghost" href="${outages}"${tab !== 'history' ? ' aria-current="page"' : ''}>${t('Outages')}</a>`;
+}
+
 function historySwitcher(period, date, tab = 'history') {
   const periods = [['week', 'Week'], ['month', 'Month']];
   if (tab === 'history') periods.unshift(['day', 'Day']);
@@ -3873,7 +3900,6 @@ function History(params) {
   if (period !== 'day') return HistoryRange(period, date, today);
   let charts = [];
   let data = null;
-  let showTable = false;
   let token = 0;
 
   const shift = (n) => {
@@ -3885,6 +3911,7 @@ function History(params) {
 
   main.innerHTML = `
   <div class="stack">
+    <nav id="history-views" class="history-views" aria-label="${t('History views')}"></nav>
     <nav id="history-period" class="history-period" aria-label="${t('History period')}"></nav>
     <div class="daybar">
       <div class="daynav">
@@ -3899,24 +3926,35 @@ function History(params) {
         <button class="btn" type="button" id="h-csv">${ICON.download}${t('Download CSV')}</button>
       </div>
     </div>
-    <section class="panel today" id="h-totals" aria-label="${t('Day totals')}"></section>
-    <section class="panel" aria-labelledby="hp-title">
+    ${layoutControls('Customize history')}
+    <div id="h-status" class="muted" role="status" hidden></div>
+    <div class="stack" id="history-sections">
+    <section class="panel today" id="h-totals" data-layout-section="totals" data-layout-label="Day totals" aria-label="${t('Day totals')}"></section>
+    <section class="panel" data-layout-section="power" data-layout-label="Power chart" aria-labelledby="hp-title">
       <div class="panel-head">
         <h2 id="hp-title">${t('Power')}</h2>
         ${legendHTML()}
       </div>
       ${zoomBarHTML('hist')}
       <div id="h-power"></div>
-      <div class="chart-sub"><h3>${t('Battery level')}</h3><div id="h-soc"></div></div>
-      <div class="chart-sub"><h3>${t('Battery voltage')}</h3><div id="h-bv"></div></div>
     </section>
-    <section class="panel" aria-labelledby="hg-title">
-      <div class="panel-head"><h2 id="hg-title">${t('Grid power')}</h2><a class="btn ghost" id="h-outages" href="#outages">${t('Outage history')}</a></div>
+    <section class="panel" data-layout-section="battery-level" data-layout-label="Battery level" aria-labelledby="h-soc-title">
+      <div class="panel-head"><h2 id="h-soc-title">${t('Battery level')}</h2></div><div id="h-soc"></div>
+    </section>
+    <section class="panel" data-layout-section="battery-voltage" data-layout-label="Battery voltage" aria-labelledby="h-bv-title">
+      <div class="panel-head"><h2 id="h-bv-title">${t('Battery voltage')}</h2></div><div id="h-bv"></div>
+    </section>
+    <section class="panel" data-layout-section="grid" data-layout-label="Grid power" aria-labelledby="hg-title">
+      <div class="panel-head"><h2 id="hg-title">${t('Grid power')}</h2><p>${t("Times use the inverter's clock")}</p></div>
       <div id="hg-body"></div>
     </section>
-    <section class="panel" id="h-tablewrap" hidden><div class="panel-head"><h2>${t('Readings')}</h2></div><div class="table-wrap" id="h-tbl"></div></section>
+    <section class="panel" data-layout-section="table" data-layout-label="Readings table" aria-labelledby="htable-title" hidden>
+      <div class="panel-head"><h2 id="htable-title">${t('Readings table')}</h2></div><div class="table-wrap" id="h-tbl"></div>
+    </section>
+    </div>
   </div>`;
 
+  const layout = customizeLayout($('#history-sections'), 'historyDayLayout', { defaultHidden: ['table'], onChange: drawTable });
   wireLegend(main);
   const unZoom = wireZoomBar(main, 'hist', () => {
     const t = data?.points?.at(-1)?.t;
@@ -3925,12 +3963,7 @@ function History(params) {
   $('#h-prev').onclick = () => go(shift(-1));
   $('#h-next').onclick = () => go(shift(1));
   $('#h-pick').onchange = (e) => e.target.value && go(e.target.value);
-  $('#h-table').onclick = (e) => {
-    showTable = !showTable;
-    e.currentTarget.setAttribute('aria-pressed', String(showTable));
-    e.currentTarget.textContent = t(showTable ? 'Hide table' : 'Show table');
-    draw();
-  };
+  $('#h-table').onclick = () => layout.setVisible('table', !layout.isVisible('table'));
   $('#h-csv').onclick = () => {
     if (!data?.points?.length) return toast(t('Nothing to download for this day.'));
     const head = 'time,solar_w,home_w,grid_w_estimated,battery_soc_pct,battery_v,battery_w,grid_v';
@@ -3950,25 +3983,30 @@ function History(params) {
 
   async function load() {
     const my = ++token;
+    $('#history-views').innerHTML = historyViews('day', date);
     $('#history-period').innerHTML = historySwitcher('day', date);
-    $('#h-outages').href = `#outages-week-${date}`;
     $('#h-date').textContent = date === today ? t('Today') : pretty(date);
     $('#h-pick').value = date;
     $('#h-next').disabled = date >= today;
-    $('#h-power').innerHTML = '<div class="skeleton" style="height:300px"></div>';
-    $('#h-soc').innerHTML = '';
-    $('#h-bv').innerHTML = '';
+    charts.forEach((chart) => chart.destroy());
+    charts = [];
+    data = null;
+    for (const id of ['#h-totals', '#h-power', '#h-soc', '#h-bv', '#hg-body', '#h-tbl']) $(id).innerHTML = '';
+    const status = $('#h-status');
+    status.hidden = false;
+    status.textContent = t('Loading');
+    drawTable();
     try {
       const d = await state.api.day(state.sn, date);
       if (my !== token) return;
       data = d;
     } catch (err) {
       if (my !== token) return;
-      data = null;
-      $('#h-power').innerHTML = emptyHTML(t("Couldn't load this day"), err.message, `<button class="btn" type="button" id="h-retry">${t('Try again')}</button>`);
+      status.innerHTML = emptyHTML(t("Couldn't load this day"), err.message, `<button class="btn" type="button" id="h-retry">${t('Try again')}</button>`);
       $('#h-retry').onclick = load;
       return;
     }
+    status.hidden = true;
     draw();
   }
 
@@ -3986,10 +4024,13 @@ function History(params) {
       <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home used')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${t('{n} readings', { n: pts.length })}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${t('Estimated')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery range')}</span><span class="stat-value" dir="ltr">${socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}` : '–'}<small>%</small></span><span class="stat-note">${t('Self-powered {pct}', { pct: bidi(`${share ?? '–'}%`) })}</span></div>`;
+    drawTable();
+    const noReadings = `<p class="muted">${t('No readings for this day.')}</p>`;
+    $('#h-soc').innerHTML = noReadings;
+    $('#h-bv').innerHTML = noReadings;
     if (!pts.length) {
       $('#h-power').innerHTML = emptyHTML(t('No readings for this day'), t('The datalogger may have been offline, or this day is before it was installed.'));
-      $('#h-tablewrap').hidden = true;
-      $('#hg-body').innerHTML = `<p class="muted">${t('No readings for this day.')}</p>`;
+      $('#hg-body').innerHTML = noReadings;
       return;
     }
     charts.push(lineChart($('#h-power'), {
@@ -3999,8 +4040,8 @@ function History(params) {
     const isToday = date === deviceToday();
     const g = isToday && state.today?.date === date ? todayGrid() : { tl: gridTimeline(pts, date, isToday ? deviceNowF(date, pts) : 1), streak: null, nowF: 1 };
     $('#hg-body').innerHTML = gridPanelHTML(g, { isToday, zoomGroup: 'hist' });
-    wireGridPanel($('#hg-body'), 'hist');
-    charts.push(lineChart($('#h-soc'), {
+    wireGridPanel($('#hg-body'), 'hist', () => layout.setVisible('power', true));
+    if (socs.length) charts.push(lineChart($('#h-soc'), {
       date, points: pts, unit: '%', height: 120, group: 'hist', fmt: (v) => `${Math.round(v)}%`,
       series: [{ key: 'soc', label: t('Battery'), color: C.battery }],
     }));
@@ -4014,13 +4055,17 @@ function History(params) {
         series: [{ key: 'bv', label: t('Voltage'), color: C.battery }],
       }));
     }
-    const tw = $('#h-tablewrap');
-    tw.hidden = !showTable;
-    if (showTable) {
-      $('#h-tbl').innerHTML = `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t('Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
-        .map((p) => `<tr><td>${stampTime(p.t)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td dir="ltr">${powerText(p.bp, { signed: true })}</td></tr>`)
-        .join('')}</tbody></table>`;
-    }
+  }
+
+  function drawTable() {
+    const visible = layout.isVisible('table');
+    $('#h-table').setAttribute('aria-pressed', String(visible));
+    $('#h-table').textContent = t(visible ? 'Hide table' : 'Show table');
+    if (!visible || !data) return;
+    const pts = data.points;
+    $('#h-tbl').innerHTML = pts.length ? `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t('Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
+      .map((p) => `<tr><td>${stampTime(p.t)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td dir="ltr">${powerText(p.bp, { signed: true })}</td></tr>`)
+      .join('')}</tbody></table>` : `<p class="muted">${t('No readings for this day.')}</p>`;
   }
 
   load();
@@ -4043,12 +4088,12 @@ function OutageHistory(params) {
   const today = deviceToday();
   const selected = params.get('date');
   const date = calendarDate(selected) && selected <= today ? selected : today;
-  return HistoryRange(params.get('period') === 'month' ? 'month' : 'week', date, today, 'outages');
+  return HistoryRange(params.get('period') === 'month' ? 'month' : 'week', date, today, 'history-outages');
 }
 
 function HistoryRange(period, date, today, tab = 'history') {
   const { start, nextStart, dates } = historyPeriod(period, date, today);
-  const isOutages = tab === 'outages';
+  const isOutages = tab === 'history-outages';
   const last = dates.at(-1);
   const api = state.api;
   const sn = state.sn;
@@ -4062,6 +4107,7 @@ function HistoryRange(period, date, today, tab = 'history') {
 
   main.innerHTML = `
     <div class="stack">
+      <nav class="history-views" aria-label="${t('History views')}">${historyViews(period, date, tab)}</nav>
       ${isOutages ? `<h1>${t('Outage history')}</h1>` : ''}
       <nav class="history-period" aria-label="${t('History period')}">${historySwitcher(period, date, tab)}</nav>
       <div class="daybar">
@@ -4074,10 +4120,20 @@ function HistoryRange(period, date, today, tab = 'history') {
         </div>
         <label class="daynav">${t('Pick a day')} <input class="input" id="hr-pick" type="date" max="${today}" value="${date}"></label>
       </div>
+      ${layoutControls('Customize history')}
       <p id="hr-status" class="muted" role="status"></p>
-      <div id="hr-results" class="stack"></div>
+      <div id="hr-results" class="stack" hidden>
+        <section class="panel today${isOutages ? '' : ' summary-pair'}" id="hr-totals" data-layout-section="totals" data-layout-label="Period totals" aria-label="${t('Period totals')}"></section>
+        ${isOutages ? `<section class="panel" data-layout-section="outage-list" data-layout-label="Recorded outages" aria-labelledby="hr-outages">
+          <div class="panel-head"><h2 id="hr-outages">${t('Recorded outages')}</h2></div>
+          <p class="muted history-note">${t('Outage times are estimated from grid readings. Gaps may hide or split outages.')}</p>
+          <ul class="outages" id="hr-outage-list"></ul>
+        </section>` : `<section class="panel today summary-pair" id="hr-grid" data-layout-section="grid" data-layout-label="Grid availability" aria-label="${t('Grid availability')}"></section>`}
+      </div>
     </div>`;
 
+  const results = $('#hr-results');
+  customizeLayout(results, isOutages ? 'outageHistoryLayout' : 'historyRangeLayout');
   $('#hr-pick').onchange = (event) => {
     const picked = event.target.value;
     if (calendarDate(picked) && picked <= today) location.hash = `${tab}-${period}-${picked}`;
@@ -4105,7 +4161,17 @@ function HistoryRange(period, date, today, tab = 'history') {
       <span class="stat-note">${coverage(totals.hours, hours)}</span>
     </div>`;
     const gridHours = timeline.on + timeline.off;
-    const outages = isOutages && Array.from(timeline.outages).reverse().map((outage) => {
+    const gridStats = `<div><span class="stat-label">${t('Out|total')}</span><span class="stat-value">${gridHours ? formatHours(timeline.off) : '–'}</span>
+      <span class="stat-note">${coverage(gridHours, hours)}</span></div>
+      <div><span class="stat-label">${t('No grid data')}</span><span class="stat-value">${formatHours(timeline.unknown)}</span></div>`;
+    if (!isOutages) {
+      $('#hr-totals').innerHTML = energyStat('Solar made', C.solar, energy.pv) + energyStat('From grid (estimated)', C.grid, energy.grid);
+      $('#hr-grid').innerHTML = gridStats;
+      return;
+    }
+    $('#hr-totals').innerHTML = `<div><span class="stat-label">${t('Outages|count')}</span><span class="stat-value">${gridHours ? timeline.outages.length : '–'}</span></div>
+      <div><span class="stat-label">${t('On|total')}</span><span class="stat-value">${gridHours ? formatHours(timeline.on) : '–'}</span></div>${gridStats}`;
+    const outages = Array.from(timeline.outages).reverse().map((outage) => {
       const day = shiftDate(start, Math.floor(outage.from + 1e-9));
       return `<li>
         <span class="when num">${outageTime(outage.from)} – ${outageTime(outage.to)}</span>
@@ -4114,28 +4180,14 @@ function HistoryRange(period, date, today, tab = 'history') {
       </li>`;
     });
     const empty = t(gridHours ? 'No outages recorded in this period.' : 'No grid data for this period.');
-    $('#hr-results').innerHTML = `
-      <section class="panel today" aria-label="${t('Period totals')}">
-        ${isOutages
-          ? `<div><span class="stat-label">${t('Outages|count')}</span><span class="stat-value">${gridHours ? timeline.outages.length : '–'}</span></div>
-             <div><span class="stat-label">${t('On|total')}</span><span class="stat-value">${gridHours ? formatHours(timeline.on) : '–'}</span></div>`
-          : energyStat('Solar made', C.solar, energy.pv) + energyStat('From grid (estimated)', C.grid, energy.grid)}
-        <div><span class="stat-label">${t('Out|total')}</span><span class="stat-value">${gridHours ? formatHours(timeline.off) : '–'}</span>
-          <span class="stat-note">${coverage(gridHours, hours)}</span></div>
-        <div><span class="stat-label">${t('No grid data')}</span><span class="stat-value">${formatHours(timeline.unknown)}</span></div>
-      </section>
-      ${isOutages ? `<section class="panel" aria-labelledby="hr-outages">
-        <div class="panel-head"><h2 id="hr-outages">${t('Recorded outages')}</h2></div>
-        <p class="muted history-note">${t('Outage times are estimated from grid readings. Gaps may hide or split outages.')}</p>
-        <ul class="outages">${outages.join('') || `<li class="none">${empty}</li>`}</ul>
-      </section>` : `<div><a class="btn" href="#outages-${period}-${date}">${t('Outage history')}</a></div>`}`;
+    $('#hr-outage-list').innerHTML = outages.join('') || `<li class="none">${empty}</li>`;
   }
 
   async function load() {
     loading = true;
     const status = $('#hr-status');
     status.hidden = false;
-    $('#hr-results').setAttribute('aria-busy', 'true');
+    results.setAttribute('aria-busy', 'true');
     const pending = dates.filter((day) => !loaded.has(day)).reverse();
     let failure;
     for (const day of pending) {
@@ -4151,7 +4203,7 @@ function HistoryRange(period, date, today, tab = 'history') {
       }
     }
     loading = false;
-    $('#hr-results').removeAttribute('aria-busy');
+    results.removeAttribute('aria-busy');
     status.hidden = !failure;
     if (failure) {
       const missing = dates.length - loaded.size;
@@ -4159,6 +4211,7 @@ function HistoryRange(period, date, today, tab = 'history') {
       status.querySelector('button').onclick = load;
     }
     draw();
+    results.hidden = false;
   }
 
   load();

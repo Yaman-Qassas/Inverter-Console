@@ -21,8 +21,9 @@ talks directly to the WatchPower cloud, so there is no server to set up.
 - In **History**, browse any day, view a table or download a CSV. Choose **Week** or **Month**
   for solar generation, estimated grid energy and outage hours.
   Coverage indicates the share of the period with readings for each total.
-- Open **Outages** for the weekly or monthly outage log. Each outage links to the source day.
-- Open **Customize overview** to move or hide sections. The layout is saved in this browser.
+- In **History → Outages**, browse the weekly or monthly outage log. Each outage links to the source day.
+- Use **Customize overview** or **Customize history** to rearrange or hide sections. The daily history
+  offers separate visibility controls for battery charge and voltage charts. Each view saves its layout in this browser.
 - **Controls**: pick an output priority ("Solar, battery, then grid") or a charging
   mode. Each option is explained in plain words, and every change asks you to confirm
   and reports what the inverter says back. All other settings the inverter exposes

@@ -284,6 +284,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 
 /* ---------- Today strip ---------- */
 .today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.today.summary-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .today > div { padding: 16px clamp(14px, 2vw, 22px); display: grid; gap: 2px; align-content: start; }
 .today > div + div { border-inline-start: 1px solid var(--rule); }
 .stat-label { display: flex; gap: 6px; align-items: center; font-size: .875rem; color: var(--ink-2); }
@@ -316,8 +317,6 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .875rem; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend .swatch.dashed { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 6px); height: 3px; width: 14px; border-radius: 0; }
-.chart-sub { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
-.chart-sub h3 { font-size: .9375rem; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
 .empty { display: grid; place-items: center; text-align: center; gap: 6px; padding: 40px 12px; color: var(--ink-2); }
 
 /* ---------- Chart controls ---------- */
@@ -398,6 +397,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .daybar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .daynav { display: flex; align-items: center; gap: 6px; }
 .daynav h1 { font-family: var(--font-num); font-size: 1.75rem; min-width: 12ch; text-align: center; }
+.history-views { display: flex; flex-wrap: wrap; gap: 4px; justify-self: start; padding: 3px; background: var(--panel-2); border: 1px solid var(--rule); border-radius: 12px; }
+.history-views .btn { min-height: 44px; }
+.history-views a[aria-current="page"] { background: var(--panel); box-shadow: var(--shadow); }
 .history-period { display: flex; flex-wrap: wrap; gap: 4px; }
 .history-period a[aria-current="page"] { background: var(--panel); border-color: var(--rule-strong); }
 .history-dates :is(h1, h2) { min-width: 0; font-family: var(--font-num); font-size: clamp(1.2rem, 4.5vw, 1.75rem); text-align: center; }
@@ -406,12 +408,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: var(--gap); padding-bott
 .reading-age { margin: 8px 0; font-size: .875rem; color: var(--ink-2); }
 .clock-correction { display: flex; flex-wrap: wrap; gap: 8px; }
 .clock-correction .input { width: 7rem; }
-.overview-layout { padding: 10px 16px; }
-.overview-layout summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
-.overview-layout p { margin: 8px 0; }
-.overview-layout ul { list-style: none; padding: 0; margin: 0 0 12px; }
-.overview-layout li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
-.overview-layout label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.layout-controls { padding: 10px 16px; }
+.layout-controls summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
+.layout-controls p { margin: 8px 0; }
+.layout-controls ul { list-style: none; padding: 0; margin: 0 0 12px; }
+.layout-controls li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.layout-controls label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .section-moves { display: flex; gap: 6px; flex: none; }
 .section-moves .btn { width: 44px; min-height: 44px; }
 
@@ -565,7 +567,7 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   .today > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
   .setting { grid-template-columns: 1fr; }
   /* Let charts run into the panel's side padding. */
-  .panel > .chart, .chart-sub > .chart { margin-inline: -12px; }
+  .panel > .chart { margin-inline: -12px; }
   .setting-edit .select, .setting-edit .input { flex: 1; max-width: none; min-width: 0; }
   .flow { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1.05fr) 14px minmax(0, 1fr); }
   .node { padding: 10px 4px; }

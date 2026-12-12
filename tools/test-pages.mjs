@@ -79,20 +79,23 @@ async function checkMobileTabsAndLayout() {
     await phone.getByText('Customize overview', { exact: true }).tap();
     const sections = phone.locator('#overview-sections > section');
     await phone.getByRole('button', { name: 'Move Grid power up' }).tap();
-    assert.equal(await sections.nth(2).getAttribute('data-overview-section'), 'grid');
+    assert.equal(await sections.nth(3).getAttribute('data-layout-section'), 'grid');
     await phone.getByRole('checkbox', { name: 'Live readings' }).uncheck();
-    await phone.locator('[data-overview-section="readings"]').waitFor({ state: 'hidden' });
+    await phone.locator('[data-layout-section="readings"]').waitFor({ state: 'hidden' });
+    await phone.getByRole('checkbox', { name: 'Battery level' }).uncheck();
+    await phone.locator('#overview-sections [data-layout-section="battery-level"]').waitFor({ state: 'hidden' });
+    await phone.locator('#overview-sections [data-layout-section="charts"]').waitFor();
     await phone.reload();
     await sections.first().waitFor();
-    assert.equal(await sections.nth(2).getAttribute('data-overview-section'), 'grid');
-    await phone.locator('[data-overview-section="readings"]').waitFor({ state: 'hidden' });
+    assert.equal(await sections.nth(3).getAttribute('data-layout-section'), 'grid');
+    await phone.locator('[data-layout-section="readings"]').waitFor({ state: 'hidden' });
     await phone.getByText('Customize overview', { exact: true }).tap();
     await phone.getByRole('button', { name: 'Restore default layout' }).tap();
-    assert.equal(await sections.nth(2).getAttribute('data-overview-section'), 'charts');
-    await phone.locator('[data-overview-section="readings"]').waitFor();
+    assert.equal(await sections.nth(3).getAttribute('data-layout-section'), 'battery-level');
+    await phone.locator('[data-layout-section="readings"]').waitFor();
 
     const links = phone.locator('.tabs a');
-    assert.equal(await links.count(), 5);
+    assert.equal(await links.count(), 4);
     await phone.setViewportSize({ width: 320, height: 560 });
     const nav = phone.locator('.tabs');
     const beforeScroll = await nav.boundingBox();
@@ -101,7 +104,7 @@ async function checkMobileTabsAndLayout() {
     assert.ok(Math.abs((await nav.boundingBox()).y - beforeScroll.y) < 1, 'mobile tabs stay at the top during scroll');
     for (const lang of ['en', 'ar']) {
       assert.equal(await phone.locator('html').getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
-      for (const tab of ['overview', 'history', 'outages', 'controls', 'device']) {
+      for (const tab of ['overview', 'history', 'controls', 'device']) {
         const link = phone.locator(`.tabs a[data-tab="${tab}"]`);
         await link.tap();
         await phone.waitForURL(new URL(`#${tab}`, url).href);
@@ -114,9 +117,20 @@ async function checkMobileTabsAndLayout() {
             && rect.top >= title.bottom && rect.bottom < innerHeight / 2 && hit?.closest('a') === item;
         })), `${lang} ${tab} tabs are visible and tappable under the header`);
         assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang} ${tab} fits the viewport`);
-        if (tab === 'outages') await phone.getByRole('heading', { name: lang === 'ar' ? 'سجل الانقطاعات' : 'Outage history', exact: true }).waitFor();
+        if (tab === 'history') {
+          const views = phone.locator('.history-views');
+          await views.getByRole('link', { name: lang === 'ar' ? 'الانقطاعات' : 'Outages', exact: true }).tap();
+          await phone.getByRole('heading', { name: lang === 'ar' ? 'سجل الانقطاعات' : 'Outage history', exact: true }).waitFor();
+          assert.equal(await link.getAttribute('aria-current'), 'page');
+          await views.getByRole('link', { name: lang === 'ar' ? 'القراءات' : 'Readings', exact: true }).tap();
+          await views.locator('a[aria-current="page"]').filter({ hasText: lang === 'ar' ? 'القراءات' : 'Readings' }).waitFor();
+        }
       }
       if (lang === 'en') await phone.locator('#langBtn').tap();
+      else {
+        await phone.locator('.tabs a[data-tab="history"]').tap();
+        await phone.getByRole('heading', { name: 'الاستطاعة', exact: true }).waitFor();
+      }
     }
     assert.deepEqual(errors, []);
   } finally {
@@ -168,6 +182,29 @@ try {
   await page.locator('#freshnessText').filter({ hasText: 'Reading 4 min ago' }).waitFor();
 
   await page.getByRole('link', { name: 'History', exact: true }).click();
+  const historySections = page.locator('#history-sections > section');
+  const level = page.locator('#history-sections [data-layout-section="battery-level"]');
+  const voltage = page.locator('#history-sections [data-layout-section="battery-voltage"]');
+  const power = page.locator('#history-sections [data-layout-section="power"]');
+  await voltage.locator('svg').waitFor();
+  await page.getByText('Customize history', { exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Battery level' }).uncheck();
+  await level.waitFor({ state: 'hidden' });
+  await voltage.waitFor();
+  await page.getByRole('checkbox', { name: 'Battery voltage' }).uncheck();
+  await voltage.waitFor({ state: 'hidden' });
+  await power.waitFor();
+  await page.getByRole('button', { name: 'Move Grid power up' }).click();
+  assert.equal(await historySections.nth(3).getAttribute('data-layout-section'), 'grid');
+  await page.reload();
+  await power.waitFor();
+  assert.equal(await historySections.nth(3).getAttribute('data-layout-section'), 'grid');
+  await level.waitFor({ state: 'hidden' });
+  await voltage.waitFor({ state: 'hidden' });
+  await page.getByText('Customize history', { exact: true }).click();
+  await page.getByRole('button', { name: 'Restore default layout' }).click();
+  await level.locator('svg').waitFor();
+  await voltage.locator('svg').waitFor();
   await page.getByRole('button', { name: 'Show table' }).click();
   await page.locator('tbody tr').first().waitFor();
 
@@ -180,14 +217,24 @@ try {
 
   await page.getByRole('link', { name: 'Month', exact: true }).click();
   await page.getByRole('region', { name: 'Period totals' }).waitFor();
-  await page.getByRole('link', { name: 'Outage history', exact: true }).click();
+  await page.getByText('Customize history', { exact: true }).click();
+  await page.getByRole('button', { name: 'Move Grid availability up' }).click();
+  assert.equal(await page.locator('#hr-results > section').first().getAttribute('data-layout-section'), 'grid');
+  await page.locator('.history-views').getByRole('link', { name: 'Outages', exact: true }).click();
   await page.getByRole('heading', { name: 'Outage history' }).waitFor();
+  assert.equal(await page.locator('.tabs a[data-tab="history"]').getAttribute('aria-current'), 'page');
   await page.getByRole('link', { name: 'View day' }).first().waitFor();
+  await page.getByText('Customize history', { exact: true }).click();
+  await page.getByRole('button', { name: 'Move Recorded outages up' }).click();
+  assert.equal(await page.locator('#hr-results > section').first().getAttribute('data-layout-section'), 'outage-list');
+  await page.goto(new URL('#outages-month-2026-06-15', url).href);
+  await page.getByRole('heading', { name: 'Outage history' }).waitFor();
+  assert.equal(await page.locator('.tabs a[data-tab="history"]').getAttribute('aria-current'), 'page');
   await page.getByRole('link', { name: 'Week', exact: true }).click();
   await page.getByRole('region', { name: 'Period totals' }).waitFor();
   await page.getByRole('link', { name: 'Previous period' }).click();
   await page.getByRole('link', { name: 'View day' }).first().click();
-  await page.getByRole('button', { name: 'Show table' }).waitFor();
+  await page.getByRole('button', { name: 'Hide table' }).waitFor();
   assert.deepEqual(errors, []);
   await checkWatchPowerClock('2026-06-15 07:00:00', true, 'Reading 4 min ago');
   await checkWatchPowerClock('2026-06-15T07:00:00Z', true, 'Reading 4 min ago (estimated)');
