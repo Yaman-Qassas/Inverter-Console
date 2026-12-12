@@ -19,8 +19,10 @@ talks directly to the WatchPower cloud, so there is no server to set up.
   resets. Tap Solar, Home, Grid or Battery above the chart to show or hide that line, and
   the scale adjusts to what's left. Your choice is remembered.
 - In **History**, browse any day, view a table or download a CSV. Choose **Week** or **Month**
-  for solar generation, estimated grid energy, outage hours and a dated outage list.
+  for solar generation, estimated grid energy and outage hours.
   Coverage indicates the share of the period with readings for each total.
+- Open **Outages** for the weekly or monthly outage log. Each outage links to the source day.
+- Open **Customize overview** to move or hide sections. The layout is saved in this browser.
 - **Controls**: pick an output priority ("Solar, battery, then grid") or a charging
   mode. Each option is explained in plain words, and every change asks you to confirm
   and reports what the inverter says back. All other settings the inverter exposes
@@ -135,10 +137,10 @@ Files:
 
 - **Reading age.** The dashboard shows how long ago the inverter recorded the displayed reading.
   It looks up the datalogger or plant timezone in WatchPower and uses it to interpret local
-  timestamps. If a UTC timestamp appears shifted by that offset, the dashboard only estimates
-  a correction when WatchPower also reports that the inverter is sending fresh data. When the
-  timezone is unavailable, the app uses the browser's timezone for plausible local timestamps.
-  If the timestamp is unusable, it shows when the browser first saw the reading. An optional
+  timestamps. If a timestamp looks shifted, the dashboard can estimate a correction using the
+  WatchPower offset and reporting status or by comparing three consecutive inverter timestamps
+  with when those readings appeared in the browser. Until the age can be verified or estimated,
+  the dashboard shows when the browser first saw the reading. An optional
   override is available in **Device → Preferences → Advanced clock settings**. A value of `0`
   enables automatic handling.
   The console separately warns when it has observed no new readings for 20 minutes.

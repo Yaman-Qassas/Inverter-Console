@@ -48,6 +48,38 @@ export function normalizeReadingTime(raw) {
 
 export const isReadingWallTime = (time) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(time || '');
 
+function readingTimestamp(time, offsetSeconds) {
+  if (isReadingWallTime(time) && isNum(offsetSeconds)) return Date.parse(`${time}Z`) - offsetSeconds * 1000;
+  return parseLocal(time)?.getTime();
+}
+
+export function observedReadingClock(samples, offsetSeconds) {
+  const minute = 60_000;
+  const readings = samples.slice(-3).map(({ time, seenAt }) => {
+    const stamp = readingTimestamp(time, offsetSeconds);
+    const lag = seenAt - stamp;
+    const correction = Math.floor(lag / (15 * minute)) * 15 * minute;
+    const delay = lag - correction;
+    const candidate = Math.abs(correction) >= 30 * minute && Math.abs(correction) <= 26 * 3600_000
+      && delay >= 0 && delay <= 10 * minute;
+    return { stamp, seenAt, correction: candidate ? correction : null };
+  });
+  const latest = readings.at(-1);
+  if (latest?.correction == null) return null;
+  const advancesWithUploads = readings.length === 3 && readings.every((item, i) => {
+    if (item.correction !== latest.correction) return false;
+    if (i === 0) return true;
+    const previous = readings[i - 1];
+    const clockStep = item.stamp - previous.stamp;
+    const observedStep = item.seenAt - previous.seenAt;
+    return clockStep >= 2 * minute && clockStep <= 15 * minute
+      && observedStep >= 2 * minute && observedStep <= 15 * minute
+      && Math.abs(clockStep - observedStep) <= 2 * minute;
+  });
+  // A snapshot alone can't distinguish a shifted clock from delayed data.
+  return { date: advancesWithUploads ? new Date(latest.stamp + latest.correction) : null };
+}
+
 export function looksLikeLocalTimeInUtc(time, offsetSeconds, firstSeen, now = Date.now()) {
   if (!time?.endsWith('Z') || !offsetSeconds || !isNum(firstSeen)) return false;
   const timestamp = Date.parse(time);
@@ -61,9 +93,7 @@ export function looksLikeLocalTimeInUtc(time, offsetSeconds, firstSeen, now = Da
 export function readingAge(time, firstSeen, { now = Date.now(), correctionHours = 0, offsetSeconds = null } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time || '')) return null;
   const useInverterZone = !correctionHours && isNum(offsetSeconds) && isReadingWallTime(time);
-  const stamp = useInverterZone
-    ? Date.parse(`${time}Z`) - offsetSeconds * 1000
-    : parseLocal(time).getTime() + correctionHours * 3600_000;
+  const stamp = readingTimestamp(time, correctionHours ? null : offsetSeconds) + correctionHours * 3600_000;
   if (!isNum(stamp) || stamp > now) return null;
   const hasZone = useInverterZone || /(?:Z|[+-]\d{2}:?\d{2})$/i.test(time);
   // A large difference at first observation may be a clock or timezone mismatch.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeReadingTime, readingAge, looksLikeLocalTimeInUtc } from '../public/js/format.js';
+import { normalizeReadingTime, readingAge, looksLikeLocalTimeInUtc, observedReadingClock } from '../public/js/format.js';
 import { CloudClient } from '../public/js/cloud.js';
 import { historyPeriod, summarizeHistory } from '../public/js/history.js';
 import { buildDay } from '../public/js/normalize.js';
@@ -93,6 +93,22 @@ test('inverter timezone interprets wall time without shifting an absolute timest
   assert.equal(now - absolute.date.getTime(), (5 * 60 + 4) * 60_000);
   assert.equal(looksLikeLocalTimeInUtc('2026-06-14T21:00:00Z', -18000, now, now), true);
   assert.equal(looksLikeLocalTimeInUtc('2026-06-14T21:00:00Z', -18000, now, now + 3600_000), false);
+});
+
+test('a five-hour discrepancy stays unverified until fresh uploads advance with the browser clock', () => {
+  const samples = [
+    { time: '2026-06-15T07:00:00Z', seenAt: Date.parse('2026-06-15T12:04:00Z') },
+    { time: '2026-06-15T07:05:00Z', seenAt: Date.parse('2026-06-15T12:10:00Z') },
+    { time: '2026-06-15T07:10:00Z', seenAt: Date.parse('2026-06-15T12:15:00Z') },
+  ];
+  assert.deepEqual(observedReadingClock(samples.slice(0, 2)), { date: null });
+  assert.deepEqual(observedReadingClock(samples), { date: new Date('2026-06-15T12:10:00Z') });
+  assert.deepEqual(observedReadingClock([samples[0], samples[0], samples[0]]), { date: null });
+  const replay = ['07:00:00', '07:02:00', '07:04:00'].map((time, i) => ({
+    time: `2026-06-15T${time}Z`, seenAt: Date.parse('2026-06-15T12:07:00Z') + i * 5000,
+  }));
+  assert.deepEqual(observedReadingClock(replay), { date: null });
+  assert.equal(observedReadingClock([{ time: '2026-06-13T12:00:00Z', seenAt: samples[0].seenAt }]), null);
 });
 
 test('timezone lookup matches the datalogger and falls back to its plant when needed', async () => {

@@ -1,7 +1,7 @@
 import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } from './api.js';
 import { lineChart, getZoom, setZoom, onZoom, redrawCharts } from './chart.js';
 import { gridTimeline, gridStreak, GRID_ON_VOLTS } from './grid.js';
-import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge, looksLikeLocalTimeInUtc } from './format.js';
+import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, integrate, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge, looksLikeLocalTimeInUtc, observedReadingClock } from './format.js';
 import { t, tn, tv, setLang, getLang, isRTL, locale } from './i18n.js';
 import { calendarDate, historyPeriod, shiftDate, summarizeHistory } from './history.js';
 
@@ -33,6 +33,7 @@ const state = {
   live: null,
   liveError: null,
   seenAt: null,
+  clockSamples: [],
   inverterOffsetSeconds: null,
   checkedClockReading: null,
   shiftedClockReading: null,
@@ -60,11 +61,18 @@ function noteReading(live) {
   } catch {
     /* ignore */
   }
-  if (rec?.sig !== sig || !isNum(rec.observedAt)) {
-    rec = { sig, observedAt: Date.now() };
+  const now = Date.now();
+  const observedAt = rec?.sig === sig && isNum(rec.observedAt) ? rec.observedAt : now;
+  let samples = Array.isArray(rec?.samples) ? rec.samples : [];
+  if (live?.time && samples.at(-1)?.time !== live.time) {
+    samples = [...samples.slice(-2), { time: live.time, seenAt: observedAt }];
+  }
+  if (samples !== rec?.samples || observedAt !== rec?.observedAt || sig !== rec?.sig) {
+    rec = { sig, observedAt, samples };
     store.set(key, JSON.stringify(rec));
   }
-  state.seenAt = rec.observedAt;
+  state.seenAt = observedAt;
+  state.clockSamples = live?.time ? samples : [];
 }
 
 // "Today" as the inverter's clock sees it, so its day history lines up.
@@ -93,6 +101,7 @@ function readingCorrection() {
 }
 
 function resetReadingClock() {
+  state.clockSamples = [];
   state.inverterOffsetSeconds = null;
   state.checkedClockReading = null;
   state.shiftedClockReading = null;
@@ -237,22 +246,26 @@ function setFreshness() {
   const reported = state.live?.time;
   const wasShifted = reported && reported === state.shiftedClockReading && !correctionHours;
   const time = wasShifted ? reported.slice(0, -1) : reported;
-  const age = readingAge(time, state.seenAt, { correctionHours, offsetSeconds: state.inverterOffsetSeconds });
+  const reportedAge = readingAge(time, state.seenAt, { correctionHours, offsetSeconds: state.inverterOffsetSeconds });
+  const observedClock = !correctionHours && !wasShifted && state.api?.mode === 'live'
+    && observedReadingClock(state.clockSamples, state.inverterOffsetSeconds);
+  const age = observedClock ? (observedClock.date && { date: observedClock.date, approximate: true }) : reportedAge;
   const firstSeen = state.live && state.seenAt ? new Date(state.seenAt) : null;
   const stale = Date.now() - (age?.date.getTime() ?? firstSeen?.getTime() ?? Date.now()) > STALE_MS;
   const status = age
     ? t('Reading {ago}', { ago: ago(age.date) })
-    : t(state.live ? 'Reading age unknown' : state.liveError ? 'Offline' : 'Loading');
+    : firstSeen ? t('Seen here {ago}', { ago: ago(firstSeen) }) : t(state.live ? 'Reading age unknown' : state.liveError ? 'Offline' : 'Loading');
   const detail = age
     ? t(age.approximate || wasShifted ? 'Reading {ago} (estimated)' : 'Reading {ago}', { ago: ago(age.date) })
-    : [status, firstSeen && t('First seen here {ago}.', { ago: ago(firstSeen) })].filter(Boolean).join(' · ');
-  btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : age ? 'ok' : '';
+    : [t('Reading age unknown'), firstSeen && t('First seen here {ago}.', { ago: ago(firstSeen) })].filter(Boolean).join(' · ');
+  btn.dataset.state = state.loading ? 'busy' : state.liveError ? 'error' : stale ? 'stale' : age ? 'ok' : firstSeen ? 'uncertain' : '';
   text.textContent = status;
   const cadence = t('Inverter readings usually arrive every 5 minutes.');
   const clock = age?.date ?? parseLocal(state.live?.time);
   const clockLabel = age ? 'Reading time on this device is {clock}.' : 'Inverter clock: {clock}.';
-  btn.title = [detail, isNum(clock?.getTime()) && t(clockLabel, { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
-  btn.setAttribute('aria-label', `${detail}. ${t('Refresh now')}`);
+  const unverified = (!age || observedClock) && reportedAge && t('Unverified WatchPower age is {ago}.', { ago: ago(reportedAge.date) });
+  btn.title = [age || state.live ? detail : status, unverified, isNum(clock?.getTime()) && t(clockLabel, { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
+  btn.setAttribute('aria-label', `${age || state.live ? detail : status}. ${t('Refresh now')}`);
   if (note) {
     note.hidden = !state.live;
     note.textContent = `${detail} · ${cadence}`;
@@ -356,19 +369,19 @@ function route() {
   // Hash routes keep the history period and date on any static host.
   const hash = location.hash.slice(1);
   const params = new URLSearchParams();
-  const historyRoute = hash.match(/^history-(?:(week|month)-)?(\d{4}-\d{2}-\d{2})$/);
+  const historyRoute = hash.match(/^(history|outages)-(?:(week|month)-)?(\d{4}-\d{2}-\d{2})$/);
   if (historyRoute) {
-    params.set('period', historyRoute[1] || 'day');
-    params.set('date', historyRoute[2]);
+    params.set('period', historyRoute[2] || 'day');
+    params.set('date', historyRoute[3]);
   }
-  const name = historyRoute ? 'history' : ['overview', 'history', 'controls', 'device'].includes(hash) ? hash : 'overview';
+  const name = historyRoute?.[1] || (['overview', 'history', 'outages', 'controls', 'device'].includes(hash) ? hash : 'overview');
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  view = { overview: Overview, history: History, controls: Controls, device: Device }[name](params);
+  view = { overview: Overview, history: History, outages: OutageHistory, controls: Controls, device: Device }[name](params);
   setFreshness();
-  document.title = `${t({ overview: 'Overview', history: 'History', controls: 'Controls', device: 'Device' }[name])} | ${t('Inverter Console')}`;
+  document.title = `${t({ overview: 'Overview', history: 'History', outages: 'Outage history', controls: 'Controls', device: 'Device' }[name])} | ${t('Inverter Console')}`;
   if (!route.first) main.focus({ preventScroll: true });
   route.first = false;
   window.scrollTo(0, 0);
@@ -649,6 +662,11 @@ function wireGridPanel(root, zoomGroup) {
     b.onclick = () => {
       const [a, c] = b.dataset.zoomOutage.split(',').map(Number);
       const pad = Math.max(30 / 1440, (c - a) * 0.4);
+      if (zoomGroup === 'today' && $('[data-overview-section="charts"]')?.hidden) {
+        setZoom('hist', { from: a - pad, to: c + pad });
+        location.hash = `history-${state.today?.date || deviceToday()}`;
+        return;
+      }
       setZoom(zoomGroup, { from: a - pad, to: c + pad });
       document.getElementById(zoomGroup === 'today' ? 'pt-title' : 'hp-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
@@ -656,10 +674,84 @@ function wireGridPanel(root, zoomGroup) {
 }
 
 // ---------------------------------------------------------------- Overview
+function customizeOverview() {
+  const labels = {
+    status: 'Inverter status and energy flow', totals: 'Today so far', charts: 'Power and battery charts',
+    grid: 'Grid power', readings: 'Live readings',
+  };
+  const defaults = Object.keys(labels);
+  const saved = state.prefs.overviewLayout;
+  const order = Array.isArray(saved?.order) ? saved.order.filter((key) => defaults.includes(key)) : [];
+  const layout = { order: [...new Set([...order, ...defaults])], hidden: new Set(Array.isArray(saved?.hidden) ? saved.hidden : []) };
+  const container = $('#overview-sections');
+  const options = $('#overview-options');
+  const panels = Object.fromEntries(Array.from(container.children, (panel) => [panel.dataset.overviewSection, panel]));
+
+  function apply() {
+    for (const key of layout.order) {
+      panels[key].hidden = layout.hidden.has(key);
+      container.append(panels[key]);
+    }
+    $('#overview-empty').hidden = layout.order.some((key) => !layout.hidden.has(key));
+  }
+  function drawOptions() {
+    options.innerHTML = layout.order.map((key, index) => `
+      <li>
+        <label><input type="checkbox" data-section-visible="${key}" ${layout.hidden.has(key) ? '' : 'checked'}> ${t(labels[key])}</label>
+        <div class="section-moves">
+          <button class="btn icon" type="button" data-section="${key}" data-move="-1" aria-label="${esc(t('Move {section} up', { section: t(labels[key]) }))}" ${index === 0 ? 'disabled' : ''}>↑</button>
+          <button class="btn icon" type="button" data-section="${key}" data-move="1" aria-label="${esc(t('Move {section} down', { section: t(labels[key]) }))}" ${index === layout.order.length - 1 ? 'disabled' : ''}>↓</button>
+        </div>
+      </li>`).join('');
+  }
+  function save() {
+    state.prefs.overviewLayout = { order: layout.order, hidden: layout.order.filter((key) => layout.hidden.has(key)) };
+    savePrefs();
+    apply();
+  }
+
+  options.onchange = (event) => {
+    const key = event.target.dataset.sectionVisible;
+    if (!key) return;
+    if (event.target.checked) layout.hidden.delete(key);
+    else layout.hidden.add(key);
+    save();
+  };
+  options.onclick = (event) => {
+    const button = event.target.closest('button[data-move]');
+    if (!button) return;
+    const key = button.dataset.section;
+    const index = layout.order.indexOf(key);
+    layout.order.splice(index, 1);
+    layout.order.splice(index + Number(button.dataset.move), 0, key);
+    save();
+    drawOptions();
+    const next = $(`[data-section="${key}"][data-move="${button.dataset.move}"]`, options);
+    (next.disabled ? $(`[data-section-visible="${key}"]`, options) : next).focus();
+  };
+  $('#overview-reset').onclick = () => {
+    layout.order = [...defaults];
+    layout.hidden.clear();
+    save();
+    drawOptions();
+  };
+
+  apply();
+  drawOptions();
+}
+
 function Overview() {
   main.innerHTML = `
   <div class="stack">
-    <section class="panel hero" aria-labelledby="headline">
+    <details class="panel overview-layout">
+      <summary>${t('Customize overview')}</summary>
+      <p class="muted">${t('Use the arrows to move sections. Uncheck a section to hide it.')}</p>
+      <ul id="overview-options"></ul>
+      <button class="btn" id="overview-reset" type="button">${t('Restore default layout')}</button>
+    </details>
+    <p id="overview-empty" class="muted" hidden>${t('All sections are hidden. Open Customize overview to show them again.')}</p>
+    <div class="stack" id="overview-sections">
+    <section class="panel hero" data-overview-section="status" aria-labelledby="headline">
       <div class="hero-state">
         <h1 class="hero-headline" id="headline"><span class="skeleton">${t('Reading the inverter')}</span></h1>
         <p class="hero-sub" id="subline">&nbsp;</p>
@@ -682,9 +774,9 @@ function Overview() {
       </div>
     </section>
 
-    <section class="panel today" aria-label="${t('Today so far')}" id="today"></section>
+    <section class="panel today" data-overview-section="totals" aria-label="${t('Today so far')}" id="today"></section>
 
-    <section class="panel" aria-labelledby="pt-title">
+    <section class="panel" data-overview-section="charts" aria-labelledby="pt-title">
       <div class="panel-head">
         <h2 id="pt-title">${t('Power today')}</h2>
         ${legendHTML()}
@@ -694,17 +786,19 @@ function Overview() {
       <div class="chart-sub"><h3>${t('Battery level')}</h3><div id="c-soc"></div></div>
     </section>
 
-    <section class="panel" aria-labelledby="g-title">
-      <div class="panel-head"><h2 id="g-title">${t('Grid power')}</h2><a class="btn ghost" href="#history-week-${deviceToday()}">${t('Outage history')}</a></div>
+    <section class="panel" data-overview-section="grid" aria-labelledby="g-title">
+      <div class="panel-head"><h2 id="g-title">${t('Grid power')}</h2><a class="btn ghost" href="#outages">${t('Outage history')}</a></div>
       <div id="g-body"><div class="skeleton" style="height:120px"></div></div>
     </section>
 
-    <section class="panel" aria-labelledby="rd-title">
+    <section class="panel" data-overview-section="readings" aria-labelledby="rd-title">
       <div class="panel-head"><h2 id="rd-title">${t('Live readings')}</h2><a class="btn ghost" href="#device">${t('All readings')}</a></div>
       <div class="readings" id="readings"></div>
     </section>
+    </div>
   </div>`;
 
+  customizeOverview();
   let charts = [];
   let chartsKey = '';
   wireLegend(main);
@@ -871,9 +965,11 @@ function renderReadings(m) {
 }
 
 // ---------------------------------------------------------------- History
-function historySwitcher(period, date) {
-  return [['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([key, label]) => {
-    const href = `#history-${key === 'day' ? '' : `${key}-`}${date}`;
+function historySwitcher(period, date, tab = 'history') {
+  const periods = [['week', 'Week'], ['month', 'Month']];
+  if (tab === 'history') periods.unshift(['day', 'Day']);
+  return periods.map(([key, label]) => {
+    const href = `#${tab}-${key === 'day' ? '' : `${key}-`}${date}`;
     return `<a class="btn ghost" href="${href}"${key === period ? ' aria-current="page"' : ''}>${t(label)}</a>`;
   }).join('');
 }
@@ -924,7 +1020,7 @@ function History(params) {
       <div class="chart-sub"><h3>${t('Battery voltage')}</h3><div id="h-bv"></div></div>
     </section>
     <section class="panel" aria-labelledby="hg-title">
-      <div class="panel-head"><h2 id="hg-title">${t('Grid power')}</h2><p>${t("Times use the inverter's clock")}</p></div>
+      <div class="panel-head"><h2 id="hg-title">${t('Grid power')}</h2><a class="btn ghost" id="h-outages" href="#outages">${t('Outage history')}</a></div>
       <div id="hg-body"></div>
     </section>
     <section class="panel" id="h-tablewrap" hidden><div class="panel-head"><h2>${t('Readings')}</h2></div><div class="table-wrap" id="h-tbl"></div></section>
@@ -964,6 +1060,7 @@ function History(params) {
   async function load() {
     const my = ++token;
     $('#history-period').innerHTML = historySwitcher('day', date);
+    $('#h-outages').href = `#outages-week-${date}`;
     $('#h-date').textContent = date === today ? t('Today') : pretty(date);
     $('#h-pick').value = date;
     $('#h-next').disabled = date >= today;
@@ -1051,8 +1148,16 @@ function History(params) {
   };
 }
 
-function HistoryRange(period, date, today) {
+function OutageHistory(params) {
+  const today = deviceToday();
+  const selected = params.get('date');
+  const date = calendarDate(selected) && selected <= today ? selected : today;
+  return HistoryRange(params.get('period') === 'month' ? 'month' : 'week', date, today, 'outages');
+}
+
+function HistoryRange(period, date, today, tab = 'history') {
   const { start, nextStart, dates } = historyPeriod(period, date, today);
+  const isOutages = tab === 'outages';
   const last = dates.at(-1);
   const api = state.api;
   const sn = state.sn;
@@ -1066,13 +1171,14 @@ function HistoryRange(period, date, today) {
 
   main.innerHTML = `
     <div class="stack">
-      <nav class="history-period" aria-label="${t('History period')}">${historySwitcher(period, date)}</nav>
+      ${isOutages ? `<h1>${t('Outage history')}</h1>` : ''}
+      <nav class="history-period" aria-label="${t('History period')}">${historySwitcher(period, date, tab)}</nav>
       <div class="daybar">
         <div class="daynav history-dates">
-          <a class="btn icon flip-rtl" href="#history-${period}-${shiftDate(start, -1)}" aria-label="${t('Previous period')}">${ICON.prev}</a>
-          <h1>${rangeFormat.formatRange(calendarDate(start), calendarDate(last))}</h1>
+          <a class="btn icon flip-rtl" href="#${tab}-${period}-${shiftDate(start, -1)}" aria-label="${t('Previous period')}">${ICON.prev}</a>
+          <${isOutages ? 'h2' : 'h1'}>${rangeFormat.formatRange(calendarDate(start), calendarDate(last))}</${isOutages ? 'h2' : 'h1'}>
           ${nextStart <= today
-            ? `<a class="btn icon flip-rtl" href="#history-${period}-${nextStart}" aria-label="${t('Next period')}">${ICON.next}</a>`
+            ? `<a class="btn icon flip-rtl" href="#${tab}-${period}-${nextStart}" aria-label="${t('Next period')}">${ICON.next}</a>`
             : `<button class="btn icon flip-rtl" type="button" aria-label="${t('Next period')}" disabled>${ICON.next}</button>`}
         </div>
         <label class="daynav">${t('Pick a day')} <input class="input" id="hr-pick" type="date" max="${today}" value="${date}"></label>
@@ -1083,7 +1189,7 @@ function HistoryRange(period, date, today) {
 
   $('#hr-pick').onchange = (event) => {
     const picked = event.target.value;
-    if (calendarDate(picked) && picked <= today) location.hash = `history-${period}-${picked}`;
+    if (calendarDate(picked) && picked <= today) location.hash = `${tab}-${period}-${picked}`;
   };
 
   function coverage(hours, total) {
@@ -1108,7 +1214,7 @@ function HistoryRange(period, date, today) {
       <span class="stat-note">${coverage(totals.hours, hours)}</span>
     </div>`;
     const gridHours = timeline.on + timeline.off;
-    const outages = Array.from(timeline.outages).reverse().map((outage) => {
+    const outages = isOutages && Array.from(timeline.outages).reverse().map((outage) => {
       const day = shiftDate(start, Math.floor(outage.from + 1e-9));
       return `<li>
         <span class="when num">${outageTime(outage.from)} – ${outageTime(outage.to)}</span>
@@ -1119,17 +1225,19 @@ function HistoryRange(period, date, today) {
     const empty = t(gridHours ? 'No outages recorded in this period.' : 'No grid data for this period.');
     $('#hr-results').innerHTML = `
       <section class="panel today" aria-label="${t('Period totals')}">
-        ${energyStat('Solar made', C.solar, energy.pv)}
-        ${energyStat('From grid (estimated)', C.grid, energy.grid)}
+        ${isOutages
+          ? `<div><span class="stat-label">${t('Outages|count')}</span><span class="stat-value">${gridHours ? timeline.outages.length : '–'}</span></div>
+             <div><span class="stat-label">${t('On|total')}</span><span class="stat-value">${gridHours ? formatHours(timeline.on) : '–'}</span></div>`
+          : energyStat('Solar made', C.solar, energy.pv) + energyStat('From grid (estimated)', C.grid, energy.grid)}
         <div><span class="stat-label">${t('Out|total')}</span><span class="stat-value">${gridHours ? formatHours(timeline.off) : '–'}</span>
           <span class="stat-note">${coverage(gridHours, hours)}</span></div>
         <div><span class="stat-label">${t('No grid data')}</span><span class="stat-value">${formatHours(timeline.unknown)}</span></div>
       </section>
-      <section class="panel" aria-labelledby="hr-outages">
-        <div class="panel-head"><h2 id="hr-outages">${t('Outage history')}</h2></div>
+      ${isOutages ? `<section class="panel" aria-labelledby="hr-outages">
+        <div class="panel-head"><h2 id="hr-outages">${t('Recorded outages')}</h2></div>
         <p class="muted history-note">${t('Outage times are estimated from grid readings. Gaps may hide or split outages.')}</p>
         <ul class="outages">${outages.join('') || `<li class="none">${empty}</li>`}</ul>
-      </section>`;
+      </section>` : `<div><a class="btn" href="#outages-${period}-${date}">${t('Outage history')}</a></div>`}`;
   }
 
   async function load() {
@@ -1256,21 +1364,28 @@ function Controls() {
       <div id="s-list"><div class="skeleton" style="height:240px"></div></div>
     </section>
   </div>`;
+  const root = main.firstElementChild;
+  const { api, sn } = state;
+  const active = () => root.isConnected && state.api === api && state.sn === sn;
   let fields = [];
   let reading = false;
 
   (async () => {
     try {
-      if (!state.settings) state.settings = await state.api.settings(state.sn);
-      fields = state.settings.fields;
+      const settings = state.settings || await api.settings(sn);
+      if (!active()) return;
+      state.settings = settings;
+      fields = settings.fields;
       seedValuesFromReadings(fields);
       draw();
       // Fetch the two headline values live, one at a time (the datalogger is single-channel).
       for (const re of [/output source priority|output priority/i, /charger source priority|charge source priority|charger priority/i]) {
+        if (!active()) return;
         const f = findField(fields, re);
         if (f) await readOne(f, true);
       }
     } catch (err) {
+      if (!active()) return;
       $('#s-list').innerHTML = emptyHTML(t("Couldn't load the inverter's settings"), err.message, `<button class="btn" type="button" onclick="location.reload()">${t('Reload')}</button>`);
       $('#out-choices').innerHTML = '';
       $('#chg-choices').innerHTML = '';
@@ -1279,7 +1394,8 @@ function Controls() {
 
   async function readOne(f, quiet) {
     try {
-      const v = await state.api.settingValue(state.sn, f.id);
+      const v = await api.settingValue(sn, f.id);
+      if (!active()) return;
       const k = toKey(f, v);
       if (k !== null) state.values[f.id] = k;
       draw();
@@ -1296,6 +1412,7 @@ function Controls() {
     const readable = fields.filter((f) => !DANGER.test(f.name));
     let failed = 0;
     for (let i = 0; i < readable.length; i++) {
+      if (!active()) return;
       btn.lastChild.textContent = t('Reading {i} of {n}', { i: i + 1, n: readable.length });
       try {
         await readOne(readable[i], false);
@@ -1303,6 +1420,7 @@ function Controls() {
         failed++;
       }
     }
+    if (!active()) return;
     btn.disabled = false;
     btn.lastChild.textContent = t('Read values from inverter');
     reading = false;
@@ -1409,7 +1527,7 @@ function Controls() {
   }
 
   function draw() {
-    if (!fields.length) return;
+    if (!active() || !fields.length) return;
     choiceCards(findField(fields, /output source priority|output priority/i), OUTPUT_CHOICES, $('#out-choices'), $('#out-now'));
     choiceCards(findField(fields, /charger source priority|charge source priority|charger priority/i), CHARGER_CHOICES, $('#chg-choices'), $('#chg-now'));
     const lims = [/max(imum)? total charg/i, /max(imum)? (utility|ac|grid|mains) charg/i].map((re) => findField(fields, re)).filter(Boolean);
@@ -1431,14 +1549,14 @@ function Controls() {
       okText: t(danger ? 'Run it' : 'Apply to inverter'),
       danger,
     });
-    if (!ok) {
+    if (!ok || !active()) {
       draw();
       return;
     }
     state.pending.add(field.id);
     draw();
     try {
-      const res = await state.api.setSetting(state.sn, field.id, key);
+      const res = await api.setSetting(sn, field.id, key);
       if (!danger) state.values[field.id] = String(key);
       const rb = res.readBack !== null && res.readBack !== undefined ? toKey(field, res.readBack) : null;
       if (!danger && rb !== null && rb !== String(key)) {

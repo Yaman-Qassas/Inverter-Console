@@ -4,9 +4,10 @@ import { chromium } from 'playwright';
 const url = new URL(process.argv[2] || 'http://localhost:8080/');
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 
-async function checkWatchPowerClock(gts, reporting, expectedAge) {
+async function checkWatchPowerClock(gts, reporting, expectedAge, offset = -18000) {
   const page = await browser.newPage({ locale: 'en-US', timezoneId: 'UTC' });
   try {
+    page.setDefaultTimeout(10_000);
     await page.clock.setFixedTime(new Date('2026-06-15T12:04:00Z'));
     await page.route('**/*', (route) =>
       new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort());
@@ -14,7 +15,7 @@ async function checkWatchPowerClock(gts, reporting, expectedAge) {
       authSource: { token: 'fixture', secret: 'fixture', expire: 3600 },
       webQueryDeviceEs: { device: [{ pn: 'logger', sn: 'inverter', devcode: 632, devaddr: 1, pname: 'Home' }] },
       queryPlants: { plant: [{ pid: 2, pname: 'Home' }] },
-      queryCollectors: { collector: [{ pn: 'logger', timezone: -18000 }] },
+      queryCollectors: { collector: [{ pn: 'logger', timezone: offset }] },
       querySPDeviceLastData: { gts, pars: { gd_: [{ par: 'AC Input Voltage', val: '230', unit: 'V' }] } },
       queryPlantDeviceStatus: { collector: [{ pn: 'logger', device: [{ sn: 'inverter', comStatus: reporting ? 1 : 0 }] }] },
       queryDeviceDataOneDay: { title: [], row: [] },
@@ -32,14 +33,85 @@ async function checkWatchPowerClock(gts, reporting, expectedAge) {
     await page.goto(url.href);
     await page.getByLabel('Username').fill('fixture');
     await page.getByLabel('Password', { exact: true }).fill('fixture');
-    const statusResponse = gts.endsWith('Z')
+    const statusResponse = gts.endsWith('Z') && offset !== null
       ? page.waitForResponse((response) => new URL(response.url()).searchParams.get('action') === 'queryPlantDeviceStatus')
       : null;
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await statusResponse;
     await page.locator('#reading-age').filter({ hasText: expectedAge }).waitFor();
+    if (offset === null) {
+      const badge = page.locator('#freshness');
+      assert.match(await badge.getAttribute('title'), /Unverified WatchPower age is 5 h 4 min ago/);
+      for (const [clock, sample] of [
+        ['2026-06-15T12:10:00Z', '2026-06-15T07:05:00Z'],
+        ['2026-06-15T12:15:00Z', '2026-06-15T07:10:00Z'],
+      ]) {
+        fixture.querySPDeviceLastData.gts = sample;
+        await page.clock.setFixedTime(new Date(clock));
+        await page.locator('#freshness:not([data-state="busy"])').waitFor();
+        await Promise.all([
+          page.waitForResponse((response) => new URL(response.url()).searchParams.get('action') === 'querySPDeviceLastData'),
+          badge.click(),
+        ]);
+      }
+      await page.locator('#reading-age').filter({ hasText: 'Reading 5 min ago (estimated)' }).waitFor();
+    }
   } finally {
     await page.close();
+  }
+}
+
+async function checkMobileTabsAndLayout() {
+  const phone = await browser.newPage({
+    locale: 'en-US', timezoneId: 'UTC', viewport: { width: 320, height: 800 },
+    isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+  });
+  try {
+    phone.setDefaultTimeout(10_000);
+    const errors = [];
+    phone.on('pageerror', (error) => errors.push(error.stack || error.message));
+    await phone.clock.setFixedTime(new Date('2026-06-15T12:04:00Z'));
+    await phone.route('**/*', (route) =>
+      new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort());
+    await phone.goto(url.href);
+    await phone.getByRole('button', { name: 'Explore with demo data' }).tap();
+    await phone.getByRole('heading', { name: 'Live readings' }).waitFor();
+    await phone.getByText('Customize overview', { exact: true }).tap();
+    const sections = phone.locator('#overview-sections > section');
+    await phone.getByRole('button', { name: 'Move Grid power up' }).tap();
+    assert.equal(await sections.nth(2).getAttribute('data-overview-section'), 'grid');
+    await phone.getByRole('checkbox', { name: 'Live readings' }).uncheck();
+    await phone.locator('[data-overview-section="readings"]').waitFor({ state: 'hidden' });
+    await phone.reload();
+    await sections.first().waitFor();
+    assert.equal(await sections.nth(2).getAttribute('data-overview-section'), 'grid');
+    await phone.locator('[data-overview-section="readings"]').waitFor({ state: 'hidden' });
+    await phone.getByText('Customize overview', { exact: true }).tap();
+    await phone.getByRole('button', { name: 'Restore default layout' }).tap();
+    assert.equal(await sections.nth(2).getAttribute('data-overview-section'), 'charts');
+    await phone.locator('[data-overview-section="readings"]').waitFor();
+
+    const links = phone.locator('.tabs a');
+    assert.equal(await links.count(), 5);
+    for (const lang of ['en', 'ar']) {
+      assert.equal(await phone.locator('html').getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
+      for (const tab of ['overview', 'history', 'outages', 'controls', 'device']) {
+        const link = phone.locator(`.tabs a[data-tab="${tab}"]`);
+        await link.tap();
+        await phone.waitForURL(new URL(`#${tab}`, url).href);
+        await phone.locator(`.tabs a[data-tab="${tab}"][aria-current="page"]`).waitFor();
+        assert.ok(await links.evaluateAll((items) => items.every((item) => {
+          const rect = item.getBoundingClientRect();
+          return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+        })), `${lang} ${tab} tabs fit the touchscreen`);
+        assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang} ${tab} fits the viewport`);
+        if (tab === 'outages') await phone.getByRole('heading', { name: lang === 'ar' ? 'سجل الانقطاعات' : 'Outage history', exact: true }).waitFor();
+      }
+      if (lang === 'en') await phone.locator('#langBtn').tap();
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await phone.close();
   }
 }
 
@@ -99,6 +171,7 @@ try {
 
   await page.getByRole('link', { name: 'Month', exact: true }).click();
   await page.getByRole('region', { name: 'Period totals' }).waitFor();
+  await page.getByRole('link', { name: 'Outage history', exact: true }).click();
   await page.getByRole('heading', { name: 'Outage history' }).waitFor();
   await page.getByRole('link', { name: 'View day' }).first().waitFor();
   await page.getByRole('link', { name: 'Week', exact: true }).click();
@@ -109,7 +182,9 @@ try {
   assert.deepEqual(errors, []);
   await checkWatchPowerClock('2026-06-15 07:00:00', true, 'Reading 4 min ago');
   await checkWatchPowerClock('2026-06-15T07:00:00Z', true, 'Reading 4 min ago (estimated)');
-  await checkWatchPowerClock('2026-06-15T07:00:00Z', false, 'Reading 5 h 4 min ago');
+  await checkWatchPowerClock('2026-06-15T07:00:00Z', false, 'Reading age unknown');
+  await checkWatchPowerClock('2026-06-15T07:00:00Z', false, 'Reading age unknown', null);
+  await checkMobileTabsAndLayout();
   console.log(`Pages smoke test passed at ${url.href}`);
 } finally {
   await browser.close();
