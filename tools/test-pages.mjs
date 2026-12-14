@@ -73,9 +73,37 @@ async function checkMobileTabsAndLayout() {
     await phone.clock.setFixedTime(new Date('2026-06-15T12:04:00Z'));
     await phone.route('**/*', (route) =>
       new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort());
+    await phone.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
     await phone.goto(url.href);
+    await phone.locator('#l-user').fill('fixture');
+    await phone.locator('#l-pw').fill('temporary');
+    await phone.locator('#l-remember').uncheck();
+    await phone.locator('#langBtn').tap();
+    assert.equal(await phone.locator('#l-pw').inputValue(), 'temporary');
+    assert.equal(await phone.locator('#l-user').inputValue(), 'fixture');
+    assert.equal(await phone.locator('#l-remember').isChecked(), false);
+    await phone.getByRole('button', { name: 'إظهار كلمة المرور' }).tap();
+    assert.equal(await phone.locator('#l-pw').getAttribute('type'), 'text');
+    await phone.locator('#langBtn').tap();
+    await phone.getByRole('button', { name: 'Hide password' }).tap();
     await phone.getByRole('button', { name: 'Explore with demo data' }).tap();
     await phone.getByRole('heading', { name: 'Live readings' }).waitFor();
+    await phone.locator('#reading-age').waitFor();
+    assert.equal(await phone.locator('.wire[data-flow] .current').first().evaluate((el) => getComputedStyle(el).animationName), 'none');
+    await phone.locator('.wire[data-flow] .arrow').first().waitFor();
+    await phone.locator('#battery-estimate').tap();
+    await phone.locator('#estimate-size').fill('10');
+    await phone.locator('#estimate-reserve').fill('20');
+    assert.match(await phone.locator('.estimate output').textContent(), /8\.00\s+kWh/);
+    await phone.getByRole('button', { name: 'Save estimate' }).tap();
+    await phone.reload();
+    await phone.locator('#battery-estimate').tap();
+    assert.equal(await phone.locator('#estimate-size').inputValue(), '10');
+    assert.equal(await phone.locator('#estimate-reserve').inputValue(), '20');
+    await phone.locator('#estimate-reserve').fill('100');
+    await phone.getByRole('button', { name: 'Save estimate' }).tap();
+    assert.equal(await phone.locator('.estimate').isVisible(), true);
+    await phone.getByRole('button', { name: 'Cancel' }).tap();
     await phone.getByText('Customize overview', { exact: true }).tap();
     const sections = phone.locator('#overview-sections > section');
     await phone.getByRole('button', { name: 'Move Grid power up' }).tap();
@@ -165,6 +193,15 @@ try {
   await page.getByRole('button', { name: 'Explore with demo data' }).click();
   await page.getByRole('heading', { name: 'Live readings' }).waitFor();
   await page.locator('#reading-age').filter({ hasText: 'Reading 4 min ago' }).waitFor();
+
+  const cursor = page.locator('#c-power input[type=range]');
+  await cursor.focus();
+  await cursor.press('ArrowRight');
+  assert.equal(await cursor.inputValue(), '1');
+  await page.locator('#c-soc .tooltip').waitFor();
+  assert.equal(await page.locator('#c-power .tooltip b').textContent(), await page.locator('#c-soc .tooltip b').textContent());
+  await cursor.press('Escape');
+  await page.locator('#c-soc .tooltip').waitFor({ state: 'hidden' });
 
   await page.getByRole('link', { name: 'Device', exact: true }).click();
   await page.getByText('Advanced clock settings', { exact: true }).click();

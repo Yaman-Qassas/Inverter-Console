@@ -5,7 +5,7 @@ report through the **WatchPower** app's cloud. It runs entirely in your browser 
 talks directly to the WatchPower cloud, so there is no server to set up.
 
 - **Live overview**: one sentence tells you what's happening ("Solar and battery are
-  carrying the house"). A live wiring diagram shows power moving between solar, grid,
+  sharing the load"). A live wiring diagram shows power moving between solar, grid,
   battery and home, and the pulses speed up as the power increases.
 - **Grid outages**: see whether the grid is on or out, how long it has been in that state
   ("Grid is out for 42 min, since 13:05"), total on and out time today, a 24-hour timeline,
@@ -17,7 +17,8 @@ talks directly to the WatchPower cloud, so there is no server to set up.
 - **Readable charts**: drag across a chart (or swipe sideways on a phone) to zoom into that
   time range, or use the quick ranges (Last 3 h, 06–12, …). Double-click or *Show whole day*
   resets. Tap Solar, Home, Grid or Battery above the chart to show or hide that line, and
-  the scale adjusts to what's left. Your choice is remembered.
+  the scale adjusts to what's left. Your choice is remembered. Tab to a chart and use
+  the arrow keys to inspect readings.
 - In **History**, browse any day, view a table or download a CSV. Choose **Week** or **Month**
   for solar generation, estimated grid energy and outage hours.
   Coverage indicates the share of the period with readings for each total.
@@ -153,7 +154,11 @@ Files:
   the datalogger stops sending, that time is shown as *No data* rather than guessed.
 - **Grid power is estimated.** Most Voltronic dataloggers don't report grid input power.
   The console works it out as home load plus battery charging minus solar, and labels it as estimated.
-- **Battery time** needs your battery size (Device → Preferences).
+- **Battery time** uses the latest battery power, charge level and capacity. Select *Add battery size*
+  in Overview to preview the energy available above your chosen reserve (initially 10%).
+  During discharge, the time estimate runs to that reserve. During charging, it runs to full.
+  These preferences are shared in this browser and do not change inverter settings.
+  Actual runtime varies with load, solar production and battery health.
 - **Settings depend on your inverter.** The list comes from the inverter, so you only see
   settings it supports. Use *Read values from inverter* on the Controls tab to fetch the current values.
 - **Untested firmware.** If a number shows as "–", the datalogger probably uses a field name

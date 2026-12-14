@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 660" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#09283b"/><stop offset=".24" stop-color="#105064"/>
+      <stop offset=".42" stop-color="#56a7ac"/><stop offset=".55" stop-color="#ffd595"/>
+      <stop offset="1" stop-color="#ff9550"/>
+    </linearGradient>
+    <radialGradient id="sunlight">
+      <stop stop-color="#fffbd0"/><stop offset=".29" stop-color="#ffca68" stop-opacity=".92"/>
+      <stop offset=".62" stop-color="#ffbe73" stop-opacity=".45"/><stop offset="1" stop-color="#ffc379" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lake">
+      <stop stop-color="#357580"/><stop offset=".43" stop-color="#8dc4bc"/>
+      <stop offset=".69" stop-color="#ffdf9f"/><stop offset="1" stop-color="#65acac"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".8" y2=".75">
+      <stop stop-color="#298299"/><stop offset=".28" stop-color="#0e4969"/>
+      <stop offset=".7" stop-color="#08263e"/><stop offset="1" stop-color="#0b182c"/>
+    </linearGradient>
+    <linearGradient id="reflection" x1=".4" y1=".7" x2=".95" y2=".05">
+      <stop stop-color="#57c8ee" stop-opacity="0"/><stop offset=".6" stop-color="#64e3ec" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#ffbf70" stop-opacity=".94"/>
+    </linearGradient>
+    <pattern id="cell" width="44" height="52" patternUnits="userSpaceOnUse">
+      <path d="M0 0H44V52H0Z" stroke="#9ae0f4" stroke-width="1.4" opacity=".67"/>
+      <path d="M0 13H44M0 26H44M0 39H44" stroke="#9fd9e8" stroke-width=".6" opacity=".5"/>
+      <path d="M0 0h4L0 4zm44 0h-4l4 4zM0 52v-4l4 4zm44 0v-4l-4 4z" fill="#a3d3df"/>
+    </pattern>
+    <pattern id="module" width="264" height="312" patternUnits="userSpaceOnUse">
+      <path d="M0 0H264V312H0Z" fill="url(#cell)" stroke="#042033" stroke-width="9"/>
+      <path d="M0 0H264V312H0Z" stroke="#b4e2e9" stroke-width="4"/>
+    </pattern>
+    <path id="fir" d="M0 0l-6 20 3-1-7 14 4-1-8 17 5-2-8 16 7-2-11 21 18-5v13h6V77l18 5-11-21 7 2-8-16 5 2-8-17 4 1-7-14 3 1Z"/>
+    <g id="grove">
+      <use href="#fir" transform="translate(0 30) scale(.62)"/><use href="#fir" x="20"/>
+      <use href="#fir" transform="translate(41 19) scale(.86)"/><use href="#fir" transform="translate(58 35) scale(.62)"/>
+      <use href="#fir" transform="translate(72 11) scale(.9)"/>
+    </g>
+    <path id="bird" d="M0 0q6 0 10 5 4-8 13-9-8 3-12 13Q7 3 0 0" fill="#173848"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h520v660H0z"/>
+  <circle cx="362" cy="313" r="228" fill="url(#sunlight)"/>
+  <g stroke="#fff8cb" opacity=".27">
+    <circle cx="362" cy="313" r="74"/><circle cx="362" cy="313" r="103"/>
+    <circle cx="362" cy="313" r="140" stroke-dasharray="2 6"/>
+  </g>
+  <circle cx="362" cy="313" r="52" fill="#fffbd5"/>
+  <g fill="#ffebbf" opacity=".52">
+    <path d="M0 271q28-10 59-6l38 4 83 5H0zm394 25 126-6v7H388zM140 307l160-5 39 5z"/>
+    <path d="M520 226q-42 0-57 7l-62 6 119-3zM56 241l94-4 67 5z"/>
+  </g>
+  <use href="#bird" x="177" y="255"/><use href="#bird" transform="translate(209 243) scale(.68)"/>
+  <use href="#bird" transform="translate(150 246) scale(.46)"/>
+  <path fill="#d49669" d="M0 348l180-19 78 17 19-4 29 8 22-5 25 6 41-14 20 1 53-23 53 2v90H0Z"/>
+  <path fill="#84867a" d="M0 306l60-22 57 32 26-6 53 21 36 3 40 20 36 8 34-3 49 11 129-33v60H0Z"/>
+  <path fill="#49777b" d="M0 310l65 24 20 2 23 11 36-3 65 24 58 1 39 12 60-7 53-23 27-3 74-43v100H0Z"/>
+  <path fill="#205767" d="M0 321q76 46 143 42l91 25 79 5H0zm520 18-62 33-83 17-48 4h193z"/>
+  <path fill="url(#lake)" d="M0 392h520v107H0z"/>
+  <path stroke="#fff4c5" stroke-width="2" d="M325 395h64m-50 4h32m-76 4h60m7 4h27m-67 4h51m-22 6h31m-76 4h52m-14 7h57m-97 4h84m-128 6h77"/>
+  <path fill="#164354" d="M0 390q89 3 184 18l91 9-96 7 49 19-228 9zm520-11q-26 18-97 29h97Z"/>
+  <g fill="#103844">
+    <use href="#grove" transform="translate(149 384) scale(.42)"/><use href="#grove" transform="translate(93 361) scale(.64)"/>
+    <use href="#grove" transform="translate(448 385) scale(.55)"/>
+    <path d="M0 397l228 39 60 14 150-26 82-12v248H0Z"/>
+  </g>
+  <g fill="#082335">
+    <use href="#grove" transform="translate(0 329) scale(1.55)"/><use href="#grove" transform="translate(121 392) scale(.91)"/>
+    <use href="#grove" transform="translate(400 383) scale(.85)"/><use href="#grove" transform="translate(483 333) scale(1.5)"/>
+    <path d="M0 444l284 26 236-48v238H0Z"/>
+  </g>
+  <!-- A bank of photovoltaic modules in the foreground. -->
+  <g transform="matrix(.89 -.12 .43 .54 -197 526)">
+    <path d="M0 0h792v624H0z" fill="url(#glass)"/>
+    <path d="M0 0h792v624H0z" fill="url(#module)"/>
+    <path d="M0 0h792v624H0z" fill="url(#reflection)"/>
+    <path d="M0 0h792" stroke="#ffdc9f" stroke-width="6"/>
+    <path d="M129 0h138L98 624H0V446zM290 0h22L143 624h-22z" fill="#89ecff" opacity=".09"/>
+  </g>
+</svg>

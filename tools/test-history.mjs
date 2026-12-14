@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeReadingTime, readingAge, looksLikeLocalTimeInUtc, observedReadingClock } from '../public/js/format.js';
 import { CloudClient } from '../public/js/cloud.js';
-import { historyPeriod, summarizeHistory } from '../public/js/history.js';
-import { buildDay } from '../public/js/normalize.js';
+import { dayEnergy, historyPeriod, summarizeHistory } from '../public/js/history.js';
+import { buildDay, extractMetrics } from '../public/js/normalize.js';
 
 test('history periods follow calendar boundaries and stop at today', () => {
   const week = historyPeriod('week', '2026-01-01', '2026-01-02');
@@ -125,4 +125,27 @@ test('timezone lookup matches the datalogger and falls back to its plant when ne
   offset = '';
   assert.deepEqual(await cloud.readingTimezone(dev), { plantId: 2, offsetSeconds: 0 });
   assert.equal(await cloud.reportsFreshReadings(dev, 2), false);
+});
+
+test('daily totals distinguish measured zero from absent and unmatched readings', () => {
+  const start = { t: '2026-06-15T12:00:00', load: 1200, pv: 0, grid: 0 };
+  const end = { ...start, t: '2026-06-15T12:05:00' };
+  assert.deepEqual(dayEnergy([start]), { home: null, solar: null, grid: null, share: null });
+  assert.deepEqual(dayEnergy([start, end]), { home: 0.1, solar: 0, grid: 0, share: 100 });
+  assert.equal(dayEnergy([start, { ...end, grid: null }]).share, null);
+  assert.equal(dayEnergy([start, end, { ...end, t: '2026-06-15T12:10:00', grid: null }]).share, null);
+});
+
+test('live data preserves missing power and combines solar inputs in watts', () => {
+  const readings = [{ title: 'Battery voltage', val: 48 }, { title: 'Grid voltage', val: 230 }];
+  const partial = extractMetrics(readings);
+  assert.equal(partial.gridPower, null);
+  assert.equal(partial.batteryPower, undefined);
+  const m = extractMetrics([...readings,
+    { title: 'PV1 Input Power', val: '1.2', unit: 'kW' },
+    { title: 'PV2 Input Power', val: 300, unit: 'W' },
+    { title: 'Load Power', val: 1600, unit: 'W' },
+  ]);
+  assert.equal(m.pvPower, 1500);
+  assert.equal(m.gridPower, 100);
 });

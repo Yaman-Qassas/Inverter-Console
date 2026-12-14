@@ -33,6 +33,19 @@ function historyTime(point) {
   return text ? Date.parse(`${text}Z`) : NaN;
 }
 
+// Do not present missing intervals as measured zero generation or full independence.
+export function dayEnergy(points) {
+  const total = (key) => {
+    const { kwh, hours } = energySummary(points, key, historyTime);
+    return hours ? kwh : null;
+  };
+  const solar = total('pv'), home = total('load'), grid = total('grid');
+  const paired = points.every((point) => isNum(point.load) === isNum(point.grid));
+  const share = home > 0 && grid !== null && paired
+    ? Math.max(0, Math.min(100, Math.round((1 - grid / home) * 100))) : null;
+  return { solar, home, grid, share };
+}
+
 export function summarizeHistory(days, endOfLastDay) {
   const start = calendarDate(days[0].date).getTime();
   const energy = { pv: { kwh: 0, hours: 0 }, grid: { kwh: 0, hours: 0 } };

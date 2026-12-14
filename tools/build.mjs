@@ -36,7 +36,8 @@ function load(id) {
 
 load('app.js');
 const js = `(() => {\nconst __m = {};\n${order.map((id) => modules.get(id)).join('\n\n')}\n})();`;
-const css = fs.readFileSync(path.join(PUB, 'styles.css'), 'utf8');
+const solar = encodeURIComponent(fs.readFileSync(path.join(PUB, 'solar.svg'), 'utf8').trim());
+const css = fs.readFileSync(path.join(PUB, 'styles.css'), 'utf8').replace('url("solar.svg")', () => `url("data:image/svg+xml,${solar}")`);
 const icon = `data:image/svg+xml,${encodeURIComponent(fs.readFileSync(path.join(PUB, 'icon.svg'), 'utf8').trim())}`;
 
 let html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')

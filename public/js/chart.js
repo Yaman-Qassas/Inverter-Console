@@ -70,7 +70,14 @@ export function lineChart(host, opts) {
   tip.className = 'tooltip';
   tip.hidden = true;
   const svg = el('svg', { role: 'img' });
-  host.append(svg, tip);
+  // A native range gives keyboard and screen reader users the same synced readout.
+  const cursor = document.createElement('input');
+  cursor.type = 'range';
+  cursor.className = 'sr-only';
+  cursor.min = '0';
+  cursor.dir = 'ltr';
+  cursor.setAttribute('aria-label', t('Explore readings on {date}', { date: opts.date }));
+  host.append(svg, tip, cursor);
   svg.setAttribute('aria-label', t('{series} on {date}', { series: opts.series.map((s) => s.label).join(isRTL() ? '، ' : ', '), date: opts.date }));
 
   const dayStart = parseLocal(`${opts.date}T00:00:00`).getTime();
@@ -79,6 +86,19 @@ export function lineChart(host, opts) {
   const clipId = `clip${++clipSeq}`;
   let layout = null;
   let hoverF = null;
+  let samples = [];
+  const hover = (f) => bus.dispatchEvent(new CustomEvent('hover', { detail: { group: opts.group, f } }));
+  const inspect = () => hover(samples[cursor.valueAsNumber]?._x ?? null);
+  cursor.addEventListener('input', inspect);
+  cursor.addEventListener('focus', inspect);
+  cursor.addEventListener('blur', () => hover(null));
+  cursor.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hover(null);
+  });
+  const dismiss = (event) => {
+    if (!tip.hidden && !event.target.closest('.chart')) hover(null);
+  };
+  document.addEventListener('pointerdown', dismiss);
 
   const visible = () => opts.series.filter((s) => !opts.isHidden?.(s.key));
 
@@ -96,6 +116,10 @@ export function lineChart(host, opts) {
     svg.setAttribute('height', H);
     svg.innerHTML = '';
     const series = visible();
+    samples = pts.filter((p) => p._x >= z.from && p._x <= z.to && series.some((s) => isNum(p[s.key])));
+    cursor.disabled = !samples.length;
+    cursor.max = String(Math.max(0, samples.length - 1));
+    if (hoverF === null) cursor.value = '0';
 
     // Scale to what is visible: shown series, inside the zoomed range.
     let maxV = 0, minV = 0, any = false;
@@ -187,7 +211,6 @@ export function lineChart(host, opts) {
 
     let drag = null; // { id, x0, moved }
     const localX = (ev) => ev.clientX - svg.getBoundingClientRect().left;
-    const hover = (f) => bus.dispatchEvent(new CustomEvent('hover', { detail: { group: opts.group, f } }));
 
     hit.addEventListener('pointerdown', (ev) => {
       if (ev.button > 0) return;
@@ -215,7 +238,8 @@ export function lineChart(host, opts) {
       const x0 = drag.x0;
       drag = null;
       sel.setAttribute('visibility', 'hidden');
-      if (moved && !cancel) {
+      if (cancel) return hover(null);
+      if (moved) {
         const px = Math.min(m.l + iw, Math.max(m.l, localX(ev)));
         setZoom(opts.group, { from: fAt(Math.min(x0, px)), to: fAt(Math.max(x0, px)) });
       }
@@ -242,7 +266,13 @@ export function lineChart(host, opts) {
     let best = 0;
     for (let i = 1; i < pts.length; i++) if (Math.abs(pts[i]._x - f) < Math.abs(pts[best]._x - f)) best = i;
     const p = pts[best];
-    if (Math.abs(p._x - f) > 30 / (24 * 60)) return hide();
+    if (p._x < z.from || p._x > z.to || Math.abs(p._x - f) > 30 / (24 * 60)) return hide();
+    const index = samples.indexOf(p);
+    if (index >= 0) {
+      cursor.value = String(index);
+      const values = series.filter((s) => isNum(p[s.key])).map((s) => `${s.label} ${opts.fmt(p[s.key])}`);
+      cursor.setAttribute('aria-valuetext', [stampTime(p.t), ...values].join(isRTL() ? '، ' : ', '));
+    }
     const px = x(p._x);
     xhair.setAttribute('x1', px);
     xhair.setAttribute('x2', px);
@@ -262,8 +292,9 @@ export function lineChart(host, opts) {
     tip.innerHTML = `<b>${esc(stampTime(p.t))}</b>${rows}`;
     tip.hidden = false;
     tip.style.top = `${layout.m.t}px`;
-    tip.style.left = `${px}px`;
-    tip.style.transform = px > W / 2 ? 'translate(calc(-100% - 14px), 0)' : 'translate(14px, 0)';
+    const width = tip.offsetWidth;
+    const left = px > W / 2 ? px - width - 14 : px + 14;
+    tip.style.left = `${Math.max(0, Math.min(left, W - width))}px`;
   }
 
   const onHover = (e) => e.detail.group === opts.group && showAt(e.detail.f);
@@ -278,6 +309,7 @@ export function lineChart(host, opts) {
   return {
     destroy() {
       ro.disconnect();
+      document.removeEventListener('pointerdown', dismiss);
       bus.removeEventListener('hover', onHover);
       bus.removeEventListener('zoom', onZoomEv);
       bus.removeEventListener('redraw', draw);

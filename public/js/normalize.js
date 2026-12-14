@@ -54,7 +54,10 @@ export function extractMetrics(readings) {
       const pvm = key.match(PV_POWER);
       if (pvm) {
         const idx = pvm[1] || '1';
-        if (pv[idx] === undefined) pv[idx] = num(r.val);
+        if (pv[idx] === undefined) {
+          const value = num(r.val);
+          pv[idx] = value !== null && /^kw$/i.test(r.unit) ? value * 1000 : value;
+        }
         break;
       }
       if (MODE.test(key) && m.mode === undefined) {
@@ -81,7 +84,7 @@ export function extractMetrics(readings) {
   if ((m.pvPower === null || m.pvPower === undefined) && m.pvVoltage != null && m.pvCurrent != null) {
     m.pvPower = Math.round(m.pvVoltage * m.pvCurrent);
   }
-  if (m.batteryVoltage != null) {
+  if (m.batteryVoltage != null && (m.chargeCurrent != null || m.dischargeCurrent != null)) {
     const net = (m.chargeCurrent || 0) - (m.dischargeCurrent || 0);
     m.batteryPower = Math.round(m.batteryVoltage * net); // + charging, - discharging
   }
@@ -89,7 +92,8 @@ export function extractMetrics(readings) {
     // Not reported by most Voltronic collectors; estimate from the balance.
     const est = (m.loadPower || 0) + Math.max(0, m.batteryPower || 0) - (m.pvPower || 0) - Math.max(0, -(m.batteryPower || 0));
     const gridLive = m.gridVoltage == null || m.gridVoltage >= GRID_ON_VOLTS;
-    m.gridPower = gridLive ? Math.max(0, Math.round(est)) : 0;
+    const canEstimate = m.loadPower != null && m.pvPower != null;
+    m.gridPower = !gridLive ? 0 : canEstimate ? Math.max(0, Math.round(est)) : null;
     m.gridPowerEstimated = true;
   }
   m.statuses = statuses;
@@ -116,13 +120,11 @@ export function buildDay({ titles, rows }) {
     const m = extractMetrics(readings);
     const t = timeIdx >= 0 ? String(row[timeIdx]).trim().replace(' ', 'T') : null;
     if (!t) continue;
-    const gridDown = m.gridVoltage != null && m.gridVoltage < GRID_ON_VOLTS;
-    const canEstimateGrid = gridDown || (m.loadPower != null && m.pvPower != null);
     points.push({
       t,
       pv: m.pvPower ?? null,
       load: m.loadPower ?? null,
-      grid: !m.gridPowerEstimated || canEstimateGrid ? m.gridPower ?? null : null,
+      grid: m.gridPower ?? null,
       soc: m.batterySoc ?? null,
       bv: m.batteryVoltage ?? null,
       bp: m.batteryPower ?? null,
