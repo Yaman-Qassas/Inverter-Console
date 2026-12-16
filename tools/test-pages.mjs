@@ -1,3 +1,4 @@
+import { checkAccounts } from './test-accounts.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -278,6 +279,7 @@ try {
   await checkWatchPowerClock('2026-06-15T07:00:00Z', false, 'Reading age unknown');
   await checkWatchPowerClock('2026-06-15T07:00:00Z', false, 'Reading age unknown', null);
   await checkMobileTabsAndLayout();
+  await checkAccounts(browser, url);
   console.log(`Pages smoke test passed at ${url.href}`);
 } finally {
   await browser.close();

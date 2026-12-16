@@ -1,7 +1,7 @@
 {
   "name": "Inverter Console",
   "short_name": "Inverter",
-  "description": "Monitor and control your WatchPower inverter.",
+  "description": "Monitor WatchPower and CHISAGE S-Boost inverters.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,9 +1,13 @@
 # Inverter Console
 
-A clean, fast dashboard for Voltronic inverters (Axpert, MKS, VM and rebrands) that
-report through the **WatchPower** app's cloud. It runs entirely in your browser and
-talks directly to the WatchPower cloud, so there is no server to set up.
+Monitor **WatchPower** and **CHISAGE ESS S-Boost** inverters from one dashboard.
+The console runs in your browser and connects directly to each provider. No server setup is needed.
 
+- **Multiple accounts and inverters** — use the arrow beside the inverter name to switch
+  accounts or devices. The console shows one inverter at a time and remembers your last choice.
+- **S-Boost (experimental)** — monitor CHISAGE ESS inverters on the Asia or Europe server.
+  Live readings and history depend on the model and the cloud data available.
+  This integration is read-only and still needs verification with a real account.
 - **Live overview**: one sentence tells you what's happening ("Solar and battery are
   sharing the load"). A live wiring diagram shows power moving between solar, grid,
   battery and home, and the pulses speed up as the power increases.
@@ -25,7 +29,7 @@ talks directly to the WatchPower cloud, so there is no server to set up.
 - In **History → Outages**, browse the weekly or monthly outage log. Each outage links to the source day.
 - Use **Customize overview** or **Customize history** to rearrange or hide sections. The daily history
   offers separate visibility controls for battery charge and voltage charts. Each view saves its layout in this browser.
-- **Controls**: pick an output priority ("Solar, battery, then grid") or a charging
+- **WatchPower controls**: pick an output priority ("Solar, battery, then grid") or a charging
   mode. Each option is explained in plain words, and every change asks you to confirm
   and reports what the inverter says back. All other settings the inverter exposes
   are listed in groups and can be searched.
@@ -50,8 +54,24 @@ Pick whichever suits you:
    Use an `https://` address.
 3. **Run it locally** with Node.js 18+: `npm start`, then open http://localhost:8080.
 
-Then sign in with the same username and password you use in the WatchPower app, or choose
-*Explore with demo data* to look around first.
+Choose *Explore with demo data* to look around, or sign in with your monitoring app.
+
+## Add and switch inverters
+
+1. Select **WatchPower** or **S-Boost · CHISAGE ESS** under **Monitoring app**. For S-Boost,
+   choose the same region as in the app. The console never tries your credentials in another region.
+2. Sign in with that app's account. All inverters returned by the provider appear in the
+   switcher. Register new hardware with the provider first, then reload the console.
+3. Select the arrow beside the inverter name and choose **Add account** to connect another
+   login. This also works with two accounts from the same provider.
+4. Use the arrow or **Device → Switch inverter** to choose an inverter by account and serial
+   number. Only the current inverter is polled. The dashboard keeps readings, battery capacity,
+   reserve and clock corrections separate. Display preferences and layouts are shared.
+5. **Device → Sign out** removes the active account and all its inverters from this browser.
+   Other accounts remain available. Repeat for each account you want to remove.
+
+Existing saved WatchPower logins upgrade automatically. If a saved serial is no longer on
+the account, choose an available device in the switcher.
 
 ## Host it on GitHub Pages
 
@@ -90,44 +110,61 @@ second terminal, run `npm ci`, `npx playwright install --only-shell chromium`, a
 ## Use it on Android
 
 1. Open **Chrome** on your phone and go to `https://YOUR-NAME.github.io/inverter-console/`.
-2. Sign in with your WatchPower username and password, and leave *Remember me on this device* ticked.
+2. Sign in with your monitoring account and leave *Remember me on this device* ticked.
 3. Tap the **⋮** menu (top right) → **Add to Home screen** (or **Install app**) → **Install**.
 4. Open it from the new *Inverter* icon. It runs full-screen like an app and opens straight
    to your inverter.
 
-It needs an internet connection (it reads from the WatchPower cloud), and works on mobile
-data as well as Wi-Fi.
+Both providers require an internet connection via mobile data or Wi-Fi.
 
 ## Your login
 
-- Your username and password go **only** from your browser to the WatchPower cloud
-  (`android.shinemonitor.com`, the same server the app uses). Nothing else receives them.
-- The password itself is never stored. The cloud's request signing only needs
-  `sha1(password)`, so that hash is all the console keeps.
-- **Remember me on this device** keeps the username, the hash and the current cloud session
-  in this browser's local storage. Without it they're kept in session storage and
-  disappear when you close the tab.
-- The hash is enough to sign in to your WatchPower account, so only tick *Remember me* on
-  your own devices. *Sign out* (on the Device tab) erases everything.
+- Each login has its own **Remember me on this device** choice. Remembered logins use local
+  storage. Other logins use session storage and last until you close the tab.
+- **WatchPower** uses signed requests to `android.shinemonitor.com` by default. The console
+  saves the SHA-1 password hash and cloud session. Only use a custom address you trust.
+- **S-Boost** sends the password over HTTPS to the selected Inteless server during sign-in.
+  The console stores access and refresh tokens. If the session can no longer be renewed,
+  sign in again. It never saves the S-Boost password.
+- Tokens and WatchPower hashes can grant account access. Only remember accounts on private
+  devices and host the console on an origin you trust.
 
 ## How it works
 
-```
-browser  ──►  WatchPower / ShineMonitor cloud  ──►  Wi-Fi datalogger  ──►  inverter
-```
+WatchPower uses the ShineMonitor cloud for Voltronic inverters (Axpert, MKS, VM and
+rebrands). It signs requests with `sha1(salt + secret + token + action)` and queues them
+because the datalogger handles one request at a time.
 
-The cloud allows requests from any website (`Access-Control-Allow-Origin: *`), so the page
-calls it directly. Each request is signed the way the WatchPower app signs it:
-`sha1(salt + secret + token + action)`. Requests go out one at a time, because the
-datalogger can only handle one request at a time.
+The [S-Boost Android listing](https://play.google.com/store/apps/details?id=com.elinter.app.sboost)
+links to the [CHISAGE portal](https://chisagesbt.com/). Its
+[public configuration](https://pv.inteless.com/anonymous/config/info?domainUrl=sboost.inteless.com)
+identifies the `s-boost` client and the [regional endpoints](https://pv.inteless.com/anonymous/area/list)
+for Asia (`pv.inteless.com`) and Europe (`euapi.inteless.com`). The client discovers plants
+and their inverters, then requests live and historical data by inverter serial. It does
+not substitute plant totals. Only the sign-in and token renewal calls use POST.
 
-Files:
+Browser preflight checks succeeded for both S-Boost regions. Automated tests use simulated
+cloud responses. On first use, compare solar, load, battery direction, grid import/export
+and chart times against S-Boost. Missing series may leave gaps. The grid voltage and PV
+voltage displays use the first reported phase and PV string respectively. Historical
+grid energy counts positive power as imports. Outages require a voltage history.
+
+### Other inverter apps
+
+[Elinter PV Pro](https://github.com/DrScaer-pixel/elinter-pvpro-ha) is a candidate for
+a separate adapter. Its European service uses similar telemetry but a different sign-in
+flow. For local monitoring, [CHISAGE JUP over Modbus](https://github.com/SipT1k/chisage-jup-esphome)
+uses a separate RS485 gateway. Neither connection is included in the console.
+
+### Files
 
 - `public/index.html`, `public/styles.css`: the page
 - `public/js/app.js`: views (overview, history, controls, device, sign-in)
 - `public/js/cloud.js`: the WatchPower cloud client (sign-in, devices, live data, day history, read and write settings)
 - `public/js/normalize.js`: turns vendor field names (they differ between datalogger firmwares) into one consistent set of numbers
-- `public/js/api.js`: caching, saved login, and switching between your inverter and the demo
+- `public/js/accounts.js`: account storage, last selection and per-inverter preferences
+- `public/js/api.js`: provider selection and per-account data caches
+- `public/js/sboost.js`: read-only S-Boost client and conversion to dashboard readings
 - `public/js/demo.js`: a simulated 48 V, 5 kW system
 - `public/js/chart.js`: the line charts (zoom, hover, show and hide lines)
 - `public/js/grid.js`: grid on/out periods and outage durations from the day's readings
@@ -138,7 +175,7 @@ Files:
 ## Notes and limits
 
 - **Reading age.** The dashboard shows how long ago the inverter recorded the displayed reading.
-  It looks up the datalogger or plant timezone in WatchPower and uses it to interpret local
+  For WatchPower, it looks up the datalogger or plant timezone in WatchPower and uses it to interpret local
   timestamps. If a timestamp looks shifted, the dashboard can estimate a correction using the
   WatchPower offset and reporting status or by comparing three consecutive inverter timestamps
   with when those readings appeared in the browser. Until the age can be verified or estimated,
@@ -157,12 +194,12 @@ Files:
 - **Battery time** uses the latest battery power, charge level and capacity. Select *Add battery size*
   in Overview to preview the energy available above your chosen reserve (initially 10%).
   During discharge, the time estimate runs to that reserve. During charging, it runs to full.
-  These preferences are shared in this browser and do not change inverter settings.
+  These preferences apply to the selected inverter and do not change inverter settings.
   Actual runtime varies with load, solar production and battery health.
-- **Settings depend on your inverter.** The list comes from the inverter, so you only see
+- **WatchPower settings depend on your inverter.** The list comes from the inverter, so you only see
   settings it supports. Use *Read values from inverter* on the Controls tab to fetch the current values.
-- **Untested firmware.** If a number shows as "–", the datalogger probably uses a field name
+- **Untested WatchPower firmware.** If a number shows as "–", the datalogger probably uses a field name
   that isn't recognised yet. Device → *Everything the inverter reports* lists the raw names;
   add a pattern for it in `public/js/normalize.js`.
-- **Unofficial.** This uses the same cloud interface as the WatchPower app, but neither
-  Voltronic nor Eybond publishes or supports it, so it could change without notice.
+- **Unofficial.** Both cloud interfaces may change without notice. Other monitoring apps
+  may require a different login flow, API, or data mapping even when they use similar hardware.

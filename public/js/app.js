@@ -1,4 +1,6 @@
-import { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } from './api.js';
+import { signIn, resume, demo, DEFAULT_API, testUrl } from './api.js';
+import { accounts, forgetAccount, wantsDemo, setDemo, canRemember, selectDevice, saveDevicePrefs } from './accounts.js';
+import { REGIONS } from './sboost.js';
 import { lineChart, getZoom, setZoom, onZoom, redrawCharts } from './chart.js';
 import { gridTimeline, gridStreak, GRID_ON_VOLTS } from './grid.js';
 import { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge, looksLikeLocalTimeInUtc, observedReadingClock } from './format.js';
@@ -44,6 +46,7 @@ const state = {
   values: {}, // setting id -> key
   pending: new Set(),
   prefs: loadPrefs(),
+  devicePrefs: {},
 };
 let view = null; // { name, update?, destroy? }
 setPowerUnits(state.prefs.powerUnits);
@@ -55,13 +58,7 @@ const STALE_MS = 20 * 60_000; // ~4 missed uploads
 function noteReading(live) {
   const m = live?.metrics || {};
   const sig = [live?.time, m.pvPower, m.loadPower, m.batteryVoltage, m.batterySoc, m.gridVoltage].join('|');
-  const key = `wpc.seen.${live?.device?.sn || 'default'}`;
-  let rec = null;
-  try {
-    rec = JSON.parse(store.get(key) || 'null');
-  } catch {
-    /* ignore */
-  }
+  const rec = state.devicePrefs.seen;
   const now = Date.now();
   const observedAt = rec?.sig === sig && isNum(rec.observedAt) ? rec.observedAt : now;
   let samples = Array.isArray(rec?.samples) ? rec.samples : [];
@@ -69,8 +66,8 @@ function noteReading(live) {
     samples = [...samples.slice(-2), { time: live.time, seenAt: observedAt }];
   }
   if (samples !== rec?.samples || observedAt !== rec?.observedAt || sig !== rec?.sig) {
-    rec = { sig, observedAt, samples };
-    store.set(key, JSON.stringify(rec));
+    state.devicePrefs.seen = { sig, observedAt, samples };
+    saveInverterPrefs();
   }
   state.seenAt = observedAt;
   state.clockSamples = live?.time ? samples : [];
@@ -85,7 +82,7 @@ function deviceToday() {
 let pollTimer = null;
 
 function loadPrefs() {
-  const d = { batteryKwh: null, refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [], clock: deviceClockFormat(), lang: /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' };
+  const d = { refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [], clock: deviceClockFormat(), lang: /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' };
   try {
     return { ...d, ...JSON.parse(store.get('wpc.prefs') || '{}') };
   } catch {
@@ -96,8 +93,16 @@ function savePrefs() {
   store.set('wpc.prefs', JSON.stringify(state.prefs));
 }
 
+function saveInverterPrefs() {
+  if (state.api.account) saveDevicePrefs(state.api.account, state.sn, state.devicePrefs);
+  else {
+    state.prefs.demo = state.devicePrefs;
+    savePrefs();
+  }
+}
+
 function readingCorrection() {
-  const hours = state.prefs.readingCorrections?.[state.sn];
+  const hours = state.devicePrefs.correction;
   return isNum(hours) && Math.abs(hours) <= 26 ? hours : 0;
 }
 
@@ -157,48 +162,136 @@ async function init() {
   $('#themeBtn').addEventListener('click', toggleTheme);
   $('#langBtn').addEventListener('click', () => switchLang(getLang() === 'ar' ? 'en' : 'ar'));
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', syncTopButtons);
-  window.addEventListener('hashchange', () => state.api && route());
+  window.addEventListener('hashchange', () => state.sn && route());
   $('#exit-demo').onclick = () => signOut();
   $('#freshness').addEventListener('click', () => refresh(true));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.api) refresh();
   });
+  $('#switch-inverter').onclick = showInverters;
+  window.addEventListener('storage', (event) => {
+    const account = state.api?.account;
+    if (account?.remembered && event.newValue === null && !accounts().some((a) => a.id === account.id)) {
+      $('#inverters').close();
+      $('#confirm').close();
+      start(resume());
+    }
+  });
   const api = resume() || (wantsDemo() ? demo() : null);
   if (!api) return renderLogin();
-  state.api = api;
-  await start();
+  await start(api);
 }
 
-async function start() {
+function resetDashboard() {
+  clearTimeout(pollTimer);
+  state.api?.close?.();
+  view?.destroy?.();
+  view = null;
+  setZoom('today', null);
+  setZoom('hist', null);
+  $('#toasts').replaceChildren();
+  $('#banner').hidden = true;
+  $('#exit-demo').hidden = true;
+  $('#switch-inverter').hidden = true;
+  $('.tabs').hidden = true;
+  $('#freshness').hidden = true;
+  Object.assign(state, {
+    api: null, devices: [], sn: null, live: null, liveError: null, seenAt: null, loading: false,
+    today: null, todayError: false, yesterday: null, yesterdayLoading: false, settings: null,
+    pending: new Set(), values: {}, priorityTried: null, devicePrefs: {},
+  });
+  resetReadingClock();
+}
+
+function accountLabel(account) {
+  let source = 'WatchPower';
+  if (account.provider === 'sboost') source = 'S-Boost · ' + t(account.api === REGIONS.Europe ? 'Europe' : 'Asia');
+  else if (account.api !== DEFAULT_API) source += ' · ' + new URL(account.api).host;
+  return source + ' · ' + account.username;
+}
+
+async function start(api, requested = api?.account?.sn) {
+  resetDashboard();
+  if (!api) return renderLogin();
+  state.api = api;
   document.body.classList.remove('signed-out');
   syncTopButtons();
-  document.querySelector('.tabs').hidden = false;
-  $('#freshness').hidden = false;
+  $('#switch-inverter').hidden = !api.account;
+  $('#switch-inverter').title = t('Switch inverter');
+  $('#deviceName').textContent = requested || t('Inverter Console');
+  $('#deviceSub').hidden = !api.account;
+  $('#deviceSub').textContent = api.account ? accountLabel(api.account) : '';
   main.innerHTML = `<section class="panel hero"><div class="hero-state"><p class="hero-headline"><span class="skeleton">${t('Connecting to your inverter')}</span></p></div></section>`;
   try {
-    state.devices = await state.api.devices();
+    const devices = await api.devices();
+    if (state.api !== api) return;
+    state.devices = devices;
+    const sn = requested || devices[0]?.sn;
+    if (api.account) selectDevice(api.account, devices, sn);
+    if (!devices.some((d) => d.sn === sn)) {
+      return showFatal(new Error(t('Inverter unavailable. Choose another inverter or try again.')), requested);
+    }
+    state.sn = sn;
+    const prefs = api.account?.preferences;
+    if (api.mode === 'demo') state.devicePrefs = state.prefs.demo || {};
+    else if (prefs && Object.hasOwn(prefs, sn)) state.devicePrefs = prefs[sn];
   } catch (err) {
-    if (err.kind === 'auth') return signOut({ message: t('{msg} Sign in again.', { msg: err.message }), keepUsername: true });
-    showFatal(err);
+    if (state.api === api) showFatal(err, requested);
     return;
   }
-  const saved = store.get('wpc.sn');
-  state.sn = state.devices.find((d) => d.sn === saved)?.sn || state.devices[0]?.sn || null;
+  $('.tabs').hidden = false;
+  $('[data-tab="controls"]').hidden = Boolean(api.readOnly);
+  $('#freshness').hidden = false;
+  renderChrome();
   route();
   refresh(true);
 }
 
-function signOut({ message = '', keepUsername = false } = {}) {
-  clearTimeout(pollTimer);
-  const username = keepUsername ? savedAccount()?.username || state.api?.username : '';
-  if (state.api?.mode === 'live') forgetAccount();
+function signOut() {
+  if (state.api?.account) forgetAccount(state.api.account.id);
   setDemo(false);
-  view?.destroy?.();
-  view = null;
-  Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, seenAt: null, today: null, todayError: false, yesterday: null, settings: null, values: {}, priorityTried: null });
-  resetReadingClock();
-  $('#banner').hidden = true;
-  renderLogin({ message, username });
+  start(resume());
+}
+
+function addAccount(previous = null, message = '') {
+  resetDashboard();
+  renderLogin({ previous, message });
+}
+
+function showInverters() {
+  const dialog = $('#inverters');
+  const all = accounts();
+  dialog.innerHTML = `<div class="picker">
+    <h2 id="picker-title">${t('Switch inverter')}</h2>
+    ${all.map((account, i) => `<section>
+      <h3><bdi>${esc(accountLabel(account))}</bdi></h3>
+      ${(account.devices || []).map((device, j) => {
+        const current = state.api?.account?.id === account.id && device.sn === state.sn;
+        return `<button class="inverter-row" type="button" data-account="${i}" data-device="${j}" aria-pressed="${current}">
+          ${ICON.inverter}<span><strong dir="auto">${esc(device.alias || device.sn)}</strong>
+          <small><bdi>${esc([device.plant !== device.alias && device.plant, device.sn].filter(Boolean).join(' · '))}</bdi></small></span>
+          ${current ? ICON.check : ''}
+        </button>`;
+      }).join('') || `<button class="btn" type="button" data-account="${i}">${t('Try again')}</button>`}
+    </section>`).join('')}
+    <div class="sheet-actions">
+      <button class="btn ghost" type="button" id="picker-close">${t('Cancel')}</button>
+      <button class="btn primary" type="button" id="picker-add">+ ${t('Add account')}</button>
+    </div>
+  </div>`;
+  $('#picker-close').onclick = () => dialog.close();
+  $('#picker-add').onclick = () => {
+    dialog.close();
+    addAccount();
+  };
+  dialog.querySelectorAll('[data-account]').forEach((button) => {
+    button.onclick = () => {
+      const a = all[button.dataset.account];
+      dialog.close();
+      if (button.getAttribute('aria-pressed') !== 'true') start(resume(a.id), a.devices?.[button.dataset.device]?.sn);
+    };
+  });
+  dialog.showModal();
 }
 
 function schedule() {
@@ -207,7 +300,7 @@ function schedule() {
 }
 
 async function refresh(manual = false) {
-  if (state.loading || !state.api) return;
+  if (state.loading || !state.sn) return;
   const { api, sn } = state;
   const current = () => state.api === api && state.sn === sn;
   state.loading = true;
@@ -220,6 +313,11 @@ async function refresh(manual = false) {
     noteReading(state.live);
     setFreshness();
     updateReadingClock(api, sn, live.time);
+    // Show live readings immediately while the portal loads the chart series.
+    if (api.readOnly) {
+      renderChrome();
+      view?.update?.();
+    }
     const today = deviceToday();
     if (!state.today || state.today.date !== today || Date.now() - state.today.at > 5 * 60_000 || manual) {
       const d = await api.day(sn, today).catch(() => null);
@@ -232,19 +330,21 @@ async function refresh(manual = false) {
   } catch (err) {
     if (!current()) return;
     if (err.kind === 'auth') {
-      state.loading = false;
-      return signOut({ message: t('{msg} Sign in again.', { msg: err.message }), keepUsername: true });
+      resetDashboard();
+      state.api = api;
+      $('#switch-inverter').hidden = false;
+      return showFatal(err, sn);
     }
     state.liveError = err;
     if (manual) toast(err.message, 'bad');
   } finally {
-    state.loading = false;
     if (current()) {
+      state.loading = false;
       setFreshness();
       renderChrome();
       view?.update?.();
       schedule();
-    } else if (state.api) refresh(true);
+    }
   }
 }
 
@@ -274,7 +374,7 @@ function setFreshness() {
   const cadence = t('Inverter readings usually arrive every 5 minutes.');
   const clock = age?.date ?? parseLocal(state.live?.time);
   const clockLabel = age ? 'Reading time on this device is {clock}.' : 'Inverter clock: {clock}.';
-  const unverified = (!age || observedClock) && reportedAge && t('Unverified WatchPower age is {ago}.', { ago: ago(reportedAge.date) });
+  const unverified = !state.api?.readOnly && (!age || observedClock) && reportedAge && t('Unverified WatchPower age is {ago}.', { ago: ago(reportedAge.date) });
   btn.title = [age || state.live ? detail : status, unverified, isNum(clock?.getTime()) && t(clockLabel, { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
   btn.setAttribute('aria-label', `${age || state.live ? detail : status}. ${t('Refresh now')}`);
   if (note) {
@@ -290,9 +390,11 @@ function renderChrome() {
   const dev = state.live?.device || state.devices.find((d) => d.sn === state.sn);
   if (dev) {
     const simulated = state.api.mode === 'demo';
-    $('#deviceName').textContent = simulated ? t('Home inverter') : dev.alias || t('Inverter');
+    const sameAlias = state.devices.some((d) => d.sn !== dev.sn && d.alias === dev.alias);
+    $('#deviceName').textContent = simulated ? t('Home inverter') : sameAlias ? dev.alias + ' · ' + dev.sn : dev.alias || dev.sn;
     $('#deviceSub').hidden = simulated;
-    $('#deviceSub').textContent = dev.plant || t('Serial {sn}', { sn: dev.sn });
+    $('#deviceSub').textContent = simulated ? '' : accountLabel(state.api.account);
+    $('#switch-inverter').title = t('Switch inverter') + ' · ' + dev.sn;
     $('#exit-demo').hidden = !simulated;
     $('#exit-demo').textContent = t('Demo · Exit');
     $('#exit-demo').title = t('Sign in to your inverter');
@@ -302,6 +404,9 @@ function renderChrome() {
   if (state.liveError) {
     const tip = state.liveError.kind === 'network' ? ` ${t('If you use a VPN, try turning it off.')}` : '';
     notes.push(`<div class="bad">${ICON.alert}<span>${esc(t("Couldn't load new data: {msg}", { msg: state.liveError.message }))}${esc(tip)}</span><button class="btn ghost" type="button" data-retry>${t('Try again')}</button></div>`);
+  }
+  if (state.live?.partial && !state.liveError) {
+    notes.push(`<div class="warn">${ICON.alert}<span>${t('Some S-Boost readings are unavailable.')}</span></div>`);
   }
   if (state.todayError && !state.liveError) {
     const message = t(state.today ? 'Daily totals and charts may be out of date.' : 'Daily totals and charts are unavailable.');
@@ -375,12 +480,14 @@ function switchLang(l) {
     // Keep the existing inputs, including password-manager values and custom server.
     document.title = `${t('Sign in')} | ${t('Inverter Console')}`;
     $('#deviceName').textContent = t('Inverter Console');
-    $('#deviceSub').textContent = t('For WatchPower inverters');
+    $('#deviceSub').textContent = 'WatchPower · S-Boost';
+    for (const option of $('#l-region').options) option.textContent = t(option.value);
     $('#l-err').textContent = '';
     $('#l-help').hidden = true;
     $('#l-show').setAttribute('aria-label', t($('#l-pw').type === 'password' ? 'Show password' : 'Hide password'));
     return;
   }
+  if (!state.sn) return;
   setFreshness();
   renderChrome();
   route();
@@ -400,6 +507,10 @@ function route() {
   }
   const path = historyRoute?.[1] || hash;
   const isOutages = path === 'history-outages' || path === 'outages';
+  if (path === 'controls' && state.api.readOnly) {
+    history.replaceState(null, '', '#overview');
+    return route();
+  }
   const name = isOutages ? 'history' : ['overview', 'history', 'controls', 'device'].includes(path) ? path : 'overview';
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
@@ -415,7 +526,7 @@ function route() {
 route.first = true;
 
 // ---------------------------------------------------------------- shared helpers
-function runtime(m, kwhCap = state.prefs.batteryKwh, reserve = state.prefs.batteryReserve ?? 10) {
+function runtime(m, kwhCap = state.devicePrefs.batteryKwh, reserve = state.devicePrefs.batteryReserve ?? 10) {
   if (!isNum(kwhCap) || kwhCap <= 0 || !isNum(m?.batterySoc) || !isNum(m.batteryPower)) return null;
   const usable = (soc) => (kwhCap * 1000 * Math.max(0, soc)) / 100;
   if (m.batteryPower < -TH) {
@@ -456,8 +567,8 @@ function editBatteryEstimate() {
     </form>`;
   main.append(dialog);
   const size = $('#estimate-size'), reserve = $('#estimate-reserve'), result = $('output', dialog);
-  size.value = state.prefs.batteryKwh ?? '';
-  reserve.value = state.prefs.batteryReserve ?? 10;
+  size.value = state.devicePrefs.batteryKwh ?? '';
+  reserve.value = state.devicePrefs.batteryReserve ?? 10;
   const preview = () => {
     result.hidden = !size.validity.valid || !reserve.validity.valid;
     if (result.hidden) return;
@@ -477,9 +588,9 @@ function editBatteryEstimate() {
   dialog.onclose = () => dialog.remove();
   $('form', dialog).onsubmit = (event) => {
     event.preventDefault();
-    state.prefs.batteryKwh = size.valueAsNumber;
-    state.prefs.batteryReserve = reserve.valueAsNumber;
-    savePrefs();
+    state.devicePrefs.batteryKwh = size.valueAsNumber;
+    state.devicePrefs.batteryReserve = reserve.valueAsNumber;
+    saveInverterPrefs();
     dialog.close();
     renderChrome();
     view?.update?.();
@@ -681,11 +792,12 @@ function todayGrid() {
   if (streak && streak.since <= 1e-6 && !yest && state.api && !state.yesterdayLoading) {
     const { api, sn } = state;
     state.yesterdayLoading = true;
-    api.day(sn, prevDate(date))
+    api.day(sn, prevDate(date), 'outages')
       .catch(() => ({ date: prevDate(date), points: [] }))
       .then((day) => {
+        if (api !== state.api || sn !== state.sn) return;
         state.yesterdayLoading = false;
-        if (api !== state.api || sn !== state.sn || date !== state.today?.date) return;
+        if (date !== state.today?.date) return;
         state.yesterday = day;
         view?.update?.();
         renderChrome();
@@ -856,7 +968,7 @@ function Overview() {
         <p class="hero-sub" id="subline">&nbsp;</p>
         <div class="readouts">
           <div class="readout"><span class="readout-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery')}</span><span class="readout-value" id="r-soc">–</span><span class="readout-note" id="r-time"></span><button type="button" class="linkbtn" id="battery-estimate"></button></div>
-          <div class="readout"><span class="readout-label">${t('Power source order')}</span><span class="readout-text" id="r-order">–</span></div>
+          <div class="readout"><span class="readout-label">${t(state.api.readOnly ? 'S-Boost' : 'Power source order')}</span><span class="readout-text" id="r-order">–</span></div>
         </div>
       </div>
       <div class="flow" id="flow" aria-label="${t('Where power is flowing right now')}" role="group">
@@ -943,24 +1055,28 @@ function Overview() {
       ? t('Lasts about {d}', { d: rt.leftGen })
       : rt?.full ? t('Full in about {d}', { d: rt.fullGen })
       : m.batterySoc >= 99 ? t('Full') : '';
-    $('#battery-estimate').textContent = t(state.prefs.batteryKwh ? 'Edit estimate' : 'Add battery size');
+    $('#battery-estimate').textContent = t(state.devicePrefs.batteryKwh ? 'Edit estimate' : 'Add battery size');
     // Prefer what we read from (or just set on) the inverter, then the reading, then ask once.
-    const prField = state.settings ? findField(state.settings.fields, /output source priority|output priority/i) : null;
-    const pri = prField && state.values[prField.id] !== undefined
-      ? labelOf(prField, state.values[prField.id])
-      : (live.readings || []).find((r) => /output (source )?priority/i.test(r.title))?.val;
-    if (!pri) loadOutputPriority();
-    const def = pri && OUTPUT_CHOICES.find((c) => c.re.test(pri));
-    $('#r-order').innerHTML = pri
-      ? `${esc(def ? t(def.title) : tv(pri))} <a href="#controls">${t('Change')}</a>`
-      : state.priorityTried === 'done'
-        ? `<a href="#controls">${t('See Controls')}</a>`
-        : `<span class="muted">${t('Checking…')}</span>`;
+    if (state.api.readOnly) {
+      $('#r-order').textContent = t('Monitoring only');
+    } else {
+      const prField = state.settings ? findField(state.settings.fields, /output source priority|output priority/i) : null;
+      const pri = prField && state.values[prField.id] !== undefined
+        ? labelOf(prField, state.values[prField.id])
+        : (live.readings || []).find((r) => /output (source )?priority/i.test(r.title))?.val;
+      if (!pri) loadOutputPriority();
+      const def = pri && OUTPUT_CHOICES.find((c) => c.re.test(pri));
+      $('#r-order').innerHTML = pri
+        ? `${esc(def ? t(def.title) : tv(pri))} <a href="#controls">${t('Change')}</a>`
+        : state.priorityTried === 'done'
+          ? `<a href="#controls">${t('See Controls')}</a>`
+          : `<span class="muted">${t('Checking…')}</span>`;
+    }
 
     const gridDown = isNum(m.gridVoltage) && m.gridVoltage < GRID_ON_VOLTS;
     setNode('solar', m.pvPower > TH, valueHTML(m.pvPower), isNum(m.pvVoltage) ? bidi(`${fixed(m.pvVoltage)} V`) : '');
     const gridInfo = [isNum(m.gridVoltage) && `${fixed(m.gridVoltage)} V`, isNum(m.gridFrequency) && `${fixed(m.gridFrequency)} Hz`];
-    setNode('grid', m.gridPower > TH, valueHTML(m.gridPower, { approx: m.gridPowerEstimated }), gridDown ? t('No grid power') : bidi(gridInfo.filter(Boolean).join(', ')));
+    setNode('grid', Math.abs(m.gridPower) > TH, valueHTML(m.gridPower, { approx: m.gridPowerEstimated }), gridDown ? t('No grid power') : m.gridPower < -TH ? t('Exporting to grid') : bidi(gridInfo.filter(Boolean).join(', ')));
     $('#n-grid').dataset.off = String(gridDown);
     setNode('load', m.loadPower > TH, valueHTML(m.loadPower), isNum(m.loadPercent) ? t('{pct} of capacity', { pct: bidi(`${Math.round(m.loadPercent)}%`) }) : '');
     const bp = m.batteryPower;
@@ -993,7 +1109,7 @@ function Overview() {
     box.innerHTML = `
       <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar generation')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak && peak.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: stampTime(peak.t) }) : t(solar === null ? 'Insufficient data' : 'No solar recorded')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home use')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${peakLoad ? t('Peak {p} at {time}', { p: powerText(peakLoad.load), time: stampTime(peakLoad.t) }) : t(home === null ? 'Insufficient data' : 'Since midnight')}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? t('Peak {p} (estimated)', { p: powerText(peakGrid.grid) }) : t(grid === null ? 'Insufficient data' : 'Estimated from readings')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? t(state.api.readOnly ? 'Peak {p}' : 'Peak {p} (estimated)', { p: powerText(peakGrid.grid) }) : t(grid === null ? 'Insufficient data' : state.api.readOnly ? 'Since midnight' : 'Estimated from readings')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Self-powered')}</span><span class="stat-value">${share ?? '–'}<small>%</small></span><span class="stat-note">${t(share === null ? 'Insufficient data' : "Of today's use from sun and battery")}</span></div>`;
 
     const key = `${state.today?.date}:${state.todayError}:${pts.length}:${pts.at(-1)?.t}`;
@@ -1070,7 +1186,7 @@ function renderReadings(m) {
       ${kv(t('Charging current'), u(m.chargeCurrent, 'A', 0))}${kv(t('Discharge current'), u(m.dischargeCurrent, 'A', 0))}${st.battery ? kv(t('Status'), pill(st.battery)) : ''}
     </dl></section>
     <section><h3><i class="swatch" style="--c:${C.grid}"></i>${t('Grid')}</h3><dl>
-      ${kv(t(m.gridPowerEstimated ? 'Power (estimated)' : 'Power'), powerText(m.gridPower))}${kv(t('Voltage'), u(m.gridVoltage, 'V'))}${kv(t('Frequency'), u(m.gridFrequency, 'Hz'))}${st.mains ? kv(t('Status'), pill(st.mains)) : ''}
+      ${kv(t(m.gridPowerEstimated ? 'Power (estimated)' : m.gridPower < 0 ? 'Exporting to grid' : 'Power'), powerText(m.gridPower))}${kv(t('Voltage'), u(m.gridVoltage, 'V'))}${kv(t('Frequency'), u(m.gridFrequency, 'Hz'))}${st.mains ? kv(t('Status'), pill(st.mains)) : ''}
     </dl></section>
     <section><h3><i class="swatch" style="--c:${C.load}"></i>${t('Output to home')}</h3><dl>
       ${kv(t('Power'), powerText(m.loadPower))}${kv(t('Apparent power'), isNum(m.loadApparent) ? bidi(`${Math.round(m.loadApparent).toLocaleString('en-US')} VA`) : '–')}${kv(t('Voltage'), u(m.outputVoltage, 'V'))}${kv(t('Frequency'), u(m.outputFrequency, 'Hz'))}
@@ -1171,7 +1287,7 @@ function History(params) {
   $('#h-table').onclick = () => layout.setVisible('table', !layout.isVisible('table'));
   $('#h-csv').onclick = () => {
     if (!data?.points?.length) return toast(t('Nothing to download for this day.'));
-    const head = 'time,solar_w,home_w,grid_w_estimated,battery_soc_pct,battery_v,battery_w,grid_v';
+    const head = `time,solar_w,home_w,grid_w${state.api.readOnly ? '' : '_estimated'},battery_soc_pct,battery_v,battery_w,grid_v`;
     const rows = data.points.map((p) => [p.t.replace('T', ' '), p.pv, p.load, p.grid, p.soc, p.bv, p.bp, p.gv].map((v) => v ?? '').join(','));
     const blob = new Blob([[head, ...rows].join('\n')], { type: 'text/csv' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `inverter-${date}.csv` });
@@ -1226,7 +1342,7 @@ function History(params) {
     $('#h-totals').innerHTML = `
       <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar generation')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${solar === null ? t('Insufficient data') : peak?.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: stampTime(peak.t) }) : t('No solar recorded')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home use')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${t('{n} readings', { n: pts.length })}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${t(grid === null ? 'Insufficient data' : 'Estimated')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${t(grid === null ? 'Insufficient data' : state.api.readOnly ? 'Since midnight' : 'Estimated')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery range')}</span><span class="stat-value" dir="ltr">${socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}` : '–'}<small>%</small></span><span class="stat-note">${share === null ? t('Insufficient data') : t('Self-powered {pct}', { pct: bidi(`${share}%`) })}</span></div>`;
     drawTable();
     const noReadings = `<p class="muted">${t('No readings for this day.')}</p>`;
@@ -1267,7 +1383,7 @@ function History(params) {
     $('#h-table').textContent = t(visible ? 'Hide table' : 'Show table');
     if (!visible || !data) return;
     const pts = data.points;
-    $('#h-tbl').innerHTML = pts.length ? `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t('Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
+    $('#h-tbl').innerHTML = pts.length ? `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t(state.api.readOnly ? 'From grid' : 'Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
       .map((p) => `<tr><td>${stampTime(p.t)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td dir="ltr">${powerText(p.bp, { signed: true })}</td></tr>`)
       .join('')}</tbody></table>` : `<p class="muted">${t('No readings for this day.')}</p>`;
   }
@@ -1371,7 +1487,7 @@ function HistoryRange(period, date, today, tab = 'history') {
       <span class="stat-note">${coverage(gridHours, hours)}</span></div>
       <div><span class="stat-label">${t('No grid data')}</span><span class="stat-value">${formatHours(timeline.unknown)}</span></div>`;
     if (!isOutages) {
-      $('#hr-totals').innerHTML = energyStat('Solar generation', C.solar, energy.pv) + energyStat('From grid (estimated)', C.grid, energy.grid);
+      $('#hr-totals').innerHTML = energyStat('Solar generation', C.solar, energy.pv) + energyStat(state.api.readOnly ? 'From grid' : 'From grid (estimated)', C.grid, energy.grid);
       $('#hr-grid').innerHTML = gridStats;
       return;
     }
@@ -1399,13 +1515,13 @@ function HistoryRange(period, date, today, tab = 'history') {
     for (const day of pending) {
       status.textContent = t('Loading history ({loaded}/{total} days)…', { loaded: loaded.size, total: dates.length });
       try {
-        const data = await api.day(sn, day);
+        const data = await api.day(sn, day, isOutages ? 'outages' : 'summary');
         if (controller.signal.aborted) return;
         loaded.set(day, data);
       } catch (err) {
         if (controller.signal.aborted) return;
         failure = err;
-        if (err.kind === 'network' || err.kind === 'auth') break;
+        if (err.kind === 'network' || err.kind === 'auth' || err.code === 429) break;
       }
     }
     loading = false;
@@ -1693,6 +1809,7 @@ function Controls() {
     const ok = await confirmDialog({
       title: danger ? t('{name}?', { name }) : t('Change {name}?', { name: getLang() === 'ar' ? name : name.toLowerCase() }),
       body: `
+        <p><strong><bdi>${esc(sn)}</bdi></strong> · <bdi>${esc(api.username || t('Home inverter (demo)'))}</bdi></p>
         ${danger ? '' : `<div class="change"><div><small>${t('Now')}</small><strong>${esc(tv(labelOf(field, from)))}</strong></div><span aria-hidden="true" class="flip-rtl">${ICON.right}</span><div><small>${t('New')}</small><strong>${esc(tv(labelOf(field, key)))}</strong></div></div>`}
         ${note ? `<p>${esc(note)}</p>` : ''}
         ${danger ? `<p><strong>${t('This cannot be undone.')}</strong> ${t('The inverter acts on it straight away.')}</p>` : `<p>${t('The inverter usually picks up the change within a minute.')}</p>`}`,
@@ -1707,6 +1824,7 @@ function Controls() {
     draw();
     try {
       const res = await api.setSetting(sn, field.id, key);
+      if (state.api !== api) return;
       if (!danger) state.values[field.id] = String(key);
       const rb = res.readBack !== null && res.readBack !== undefined ? toKey(field, res.readBack) : null;
       if (!danger && rb !== null && rb !== String(key)) {
@@ -1715,9 +1833,10 @@ function Controls() {
         toast(danger ? t('{name}: done.', { name }) : t('{name} set to {v}.', { name, v: tv(labelOf(field, key)) }), 'ok');
       }
     } catch (err) {
+      if (state.api !== api) return;
       toast(t("{name} wasn't changed. {msg}", { name, msg: err.message }), 'bad');
     } finally {
-      state.pending.delete(field.id);
+      if (state.api === api) state.pending.delete(field.id);
       draw();
     }
   }
@@ -1743,7 +1862,7 @@ function Device() {
     <div class="cols-2">
       <section class="panel" aria-labelledby="dev-title">
         <div class="panel-head"><h2 id="dev-title">${t('Inverter')}</h2></div>
-        ${state.devices.length > 1 ? `<div class="field" style="margin-bottom:12px"><label for="d-pick">${t('Showing')}</label><select class="select" id="d-pick">${state.devices.map((d) => `<option value="${esc(d.sn)}" ${d.sn === state.sn ? 'selected' : ''}>${esc(d.alias)} (${esc(d.sn)})</option>`).join('')}</select></div>` : ''}
+        ${state.api.account ? `<button class="btn" type="button" id="d-pick">${t('Switch inverter')}</button>` : ''}
         <dl id="d-info"></dl>
       </section>
       <section class="panel" aria-labelledby="pref-title">
@@ -1777,7 +1896,7 @@ function Device() {
           </form></details>` : ''}
           <div class="field">
             <label for="p-kwh">${t('Battery size')}</label>
-            <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="9.6"><span class="muted">kWh</span></div>
+            <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(state.devicePrefs.batteryKwh ?? '')}" placeholder="9.6"><span class="muted">kWh</span></div>
             <span class="hint">${t('For example, 48 V × 200 Ah = 9.6 kWh.')}</span>
           </div>
           <div class="field">
@@ -1795,7 +1914,7 @@ function Device() {
             <span style="font-weight:500">${t('Account')}</span>
             ${state.api.mode === 'demo'
               ? `<span class="hint">${t('You are exploring with simulated data.')}</span><div><button class="btn primary" type="button" id="p-logout">${t('Sign in to your inverter')}</button></div>`
-              : `<span class="hint">${t('Signed in as {u}.', { u: `<strong>${esc(state.api.username)}</strong>` })} ${t(savedAccount()?.remembered ? 'Your login is saved on this device.' : 'Your login is kept only until you close this tab.')}</span><div><button class="btn" type="button" id="p-logout">${t('Sign out')}</button></div>`}
+              : `<span class="hint">${t('Signed in as {u}.', { u: `<strong>${esc(state.api.username)}</strong>` })} ${t(state.api.account.remembered ? 'Your login is saved on this device.' : 'Your login is kept only until you close this tab.')}</span><div class="account-actions"><button type="button" class="btn primary" id="p-add">${t('Add account')}</button><button class="btn" type="button" id="p-logout">${t('Sign out')}</button></div>`}
           </div>
         </div>
       </section>
@@ -1810,9 +1929,9 @@ function Device() {
   $('#p-kwh').onchange = (e) => {
     if (!e.target.reportValidity()) return;
     const v = e.target.valueAsNumber;
-    p.batteryKwh = Number.isFinite(v) && v > 0 ? v : null;
-    savePrefs();
-    toast(p.batteryKwh ? t('Battery size saved: {n} kWh.', { n: p.batteryKwh }) : t('Battery size cleared.'));
+    state.devicePrefs.batteryKwh = Number.isFinite(v) && v > 0 ? v : null;
+    saveInverterPrefs();
+    toast(state.devicePrefs.batteryKwh ? t('Battery size saved: {n} kWh.', { n: state.devicePrefs.batteryKwh }) : t('Battery size cleared.'));
   };
   $('#p-refresh').onchange = (e) => {
     p.refreshSec = Number(e.target.value);
@@ -1822,11 +1941,8 @@ function Device() {
   $('#p-reading-clock')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const hours = $('#p-reading-hours').valueAsNumber;
-    const corrections = { ...p.readingCorrections };
-    if (hours === 0) delete corrections[state.sn];
-    else corrections[state.sn] = hours;
-    p.readingCorrections = corrections;
-    savePrefs();
+    state.devicePrefs.correction = hours;
+    saveInverterPrefs();
     setFreshness();
     if (hours === 0) updateReadingClock(state.api, state.sn, state.live?.time);
     toast(t('Reading clock correction saved.'));
@@ -1862,22 +1978,8 @@ function Device() {
       update();
     };
   });
-  $('#d-pick')?.addEventListener('change', (e) => {
-    state.sn = e.target.value;
-    store.set('wpc.sn', state.sn);
-    state.live = null;
-    state.seenAt = null;
-    resetReadingClock();
-    state.today = null;
-    state.todayError = false;
-    state.yesterday = null;
-    state.settings = null;
-    state.priorityTried = null;
-    state.values = {};
-    const correction = $('#p-reading-hours');
-    if (correction) correction.value = readingCorrection();
-    refresh(true);
-  });
+  $('#d-pick')?.addEventListener('click', showInverters);
+  $('#p-add')?.addEventListener('click', () => addAccount());
   $('#r-search').oninput = () => update();
 
   function update() {
@@ -1895,7 +1997,7 @@ function Device() {
       ['Device code', dev.devcode],
       ['Inverter clock', state.live?.time ? clockDateTime(parseLocal(state.live.time)) : null],
       ['Last new reading', state.seenAt ? t('{time} on this device', { time: clockTime(new Date(state.seenAt)) }) : null],
-      ['Data source', t(state.api.mode === 'demo' ? 'Simulated in this browser' : 'WatchPower cloud')],
+      ['Data source', t(state.api.mode === 'demo' ? 'Simulated in this browser' : state.api.readOnly ? 'S-Boost · CHISAGE ESS' : 'WatchPower cloud')],
     ].filter(([, v]) => v !== undefined && v !== null && v !== '');
     $('#d-info').innerHTML = rows.map(([k, v]) => `<div class="kv"><dt>${esc(t(k))}</dt><dd><bdi dir="auto">${esc(v)}</bdi></dd></div>`).join('');
 
@@ -1910,18 +2012,19 @@ function Device() {
 }
 
 // ---------------------------------------------------------------- login
-function renderLogin({ message = '', username = '' } = {}) {
+function renderLogin({ message = '', previous: prev } = {}) {
   document.body.classList.add('signed-out');
+  window.scrollTo(0, 0);
   syncTopButtons();
   document.querySelector('.tabs').hidden = true;
   $('#freshness').hidden = true;
   $('#exit-demo').hidden = true;
   $('#deviceSub').hidden = false;
   $('#deviceName').textContent = t('Inverter Console');
-  $('#deviceSub').textContent = t('For WatchPower inverters');
+  $('#deviceSub').textContent = 'WatchPower · S-Boost';
   document.title = `${t('Sign in')} | ${t('Inverter Console')}`;
-  const prev = savedAccount();
-  const api = prev?.api && prev.api !== DEFAULT_API ? prev.api : '';
+  const adding = accounts().length > 0;
+  const api = prev?.provider === 'watchpower' && prev.api !== DEFAULT_API ? prev.api : '';
   const label = (key) => `<span data-i18n="${key}">${t(key)}</span>`;
   main.innerHTML = `
     <section class="login panel" aria-labelledby="login-title">
@@ -1931,12 +2034,26 @@ function renderLogin({ message = '', username = '' } = {}) {
       </div>
       <form id="login-form" class="login-card" novalidate>
         <div class="login-head">
-          <h1 id="login-title">${label('Sign in')}</h1>
-          <p class="muted">${label('Use your WatchPower account to continue.')}</p>
+          <h1 id="login-title">${label(adding && !prev ? 'Add account' : 'Sign in')}</h1>
+        </div>
+        <div class="field">
+          <label for="l-provider">${label('Monitoring app')}</label>
+          <select class="select" id="l-provider">
+            <option value="watchpower">WatchPower</option>
+            <option value="sboost" ${prev?.provider === 'sboost' ? 'selected' : ''}>S-Boost · CHISAGE ESS</option>
+          </select>
+        </div>
+        <div class="field" id="l-sboost" hidden>
+          <label for="l-region">${label('Account region')}</label>
+          <select class="select" id="l-region">
+            <option value="Asia">${t('Asia')}</option>
+            <option value="Europe" ${prev?.api === REGIONS.Europe ? 'selected' : ''}>${t('Europe')}</option>
+          </select>
+          <span class="hint">${label('Experimental monitoring only. Choose the region used in S-Boost.')}</span>
         </div>
         <div class="field">
           <label for="l-user">${label('Username')}</label>
-          <input class="input" id="l-user" name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(username || prev?.username || '')}">
+          <input class="input" id="l-user" name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(prev?.username || '')}">
         </div>
         <div class="field">
           <label for="l-pw">${label('Password')}</label>
@@ -1961,8 +2078,8 @@ function renderLogin({ message = '', username = '' } = {}) {
         <div class="netfail" id="l-help" hidden></div>
         <button class="btn primary wide" type="submit" id="l-go">${label('Sign in')}<span class="flip-rtl" aria-hidden="true">${ICON.right}</span></button>
         <div class="or" aria-hidden="true"><span>${label('or')}</span></div>
-        <button class="btn wide" type="button" id="l-demo"><span aria-hidden="true">${ICON.inverter}</span>${label('Explore with demo data')}</button>
-        <p class="login-foot">${ICON.lock}${label('Connects directly to the WatchPower cloud.')}</p>
+        <button class="btn wide" type="button" id="l-alt"><span aria-hidden="true">${ICON.inverter}</span>${label(adding ? 'Back to inverters' : 'Explore with demo data')}</button>
+        <p class="login-foot">${ICON.lock}${label('Connects directly to the selected cloud.')}</p>
       </form>
     </section>`;
   const user = $('#l-user'), pw = $('#l-pw'), err = $('#l-err'), go = $('#l-go');
@@ -1973,35 +2090,54 @@ function renderLogin({ message = '', username = '' } = {}) {
     e.currentTarget.setAttribute('aria-label', t(show ? 'Hide password' : 'Show password'));
     e.currentTarget.classList.toggle('revealed', show);
   };
-  $('#l-demo').onclick = () => {
+  const provider = $('#l-provider'), region = $('#l-region'), alt = $('#l-alt');
+  function updateProvider() {
+    $('#l-sboost').hidden = provider.value !== 'sboost';
+    $('#login-form .advanced').hidden = provider.value === 'sboost';
+  }
+  updateProvider();
+  provider.onchange = () => {
+    updateProvider();
+    pw.value = '';
+    err.textContent = '';
+    $('#l-help').hidden = true;
+  };
+  alt.onclick = () => {
+    if (adding) {
+      if (prev) showInverters();
+      else start(resume());
+      return;
+    }
     setDemo(true);
-    state.api = demo();
-    start();
+    start(demo());
   };
   $('#login-form').onsubmit = async (e) => {
     e.preventDefault();
     err.textContent = '';
-    if (!user.value.trim()) return (err.textContent = t('Enter your WatchPower username.')), user.focus();
+    if (!user.value.trim()) return (err.textContent = t('Enter your username.')), user.focus();
     if (!pw.value) return (err.textContent = t('Enter your password.')), pw.focus();
     if (go.disabled) return;
-    go.disabled = $('#l-demo').disabled = $('#langBtn').disabled = true;
+    go.disabled = provider.disabled = region.disabled = alt.disabled = $('#langBtn').disabled = true;
     go.setAttribute('aria-busy', 'true');
     const caption = $('span', go);
     caption.textContent = t('Signing in…');
     $('#l-help').hidden = true;
-    const slow = setTimeout(() => (caption.textContent = t('Still connecting to the WatchPower cloud…')), 6000);
+    const slow = setTimeout(() => (caption.textContent = t('Still connecting…')), 6000);
     try {
-      state.api = await signIn({ username: user.value, password: pw.value, remember: $('#l-remember').checked, api: $('#l-api').value });
+      const cloud = await signIn({
+        provider: provider.value, region: region.value, username: user.value, password: pw.value,
+        remember: $('#l-remember').checked, api: $('#l-api').value,
+      });
       pw.value = '';
-      await start();
+      await start(cloud);
     } catch (ex) {
       err.textContent = ex.message;
-      if (ex.kind === 'network') {
+      if (ex.kind === 'network' && provider.value === 'watchpower') {
         const help = $('#l-help');
         help.innerHTML = netHelpHTML($('#l-api').value.trim() || DEFAULT_API);
         help.hidden = false;
       }
-      go.disabled = $('#l-demo').disabled = false;
+      go.disabled = provider.disabled = region.disabled = alt.disabled = false;
       go.removeAttribute('aria-busy');
       caption.textContent = t('Sign in');
       (ex.kind === 'auth' && ex.code === 0x0010 ? pw : user).focus();
@@ -2022,9 +2158,12 @@ function netHelpHTML(api) {
     </ul>`;
 }
 
-function showFatal(err) {
-  main.innerHTML = `<section class="panel">${emptyHTML(t("Couldn't connect to your inverter"), err.message, `<div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" type="button" id="f-retry">${t('Try again')}</button><button class="btn" type="button" id="f-out">${t('Sign out')}</button></div>`)}</section>`;
-  $('#f-retry').onclick = () => start();
+function showFatal(err, requested) {
+  const account = state.api.account;
+  const auth = err.kind === 'auth';
+  main.innerHTML = `<section class="panel">${emptyHTML(t("Couldn't connect to your inverter"), err.message, `<div class="account-actions"><button class="btn primary" type="button" id="f-retry">${t(auth ? 'Sign in' : 'Try again')}</button><button class="btn" type="button" id="f-pick">${t('Switch inverter')}</button><button class="btn" type="button" id="f-out">${t('Sign out')}</button></div>`)}</section>`;
+  $('#f-retry').onclick = () => auth ? addAccount(account, err.message) : start(resume(account.id), requested);
+  $('#f-pick').onclick = showInverters;
   $('#f-out').onclick = () => signOut();
   $('#freshness').dataset.state = 'error';
   $('#freshnessText').textContent = t('Offline');

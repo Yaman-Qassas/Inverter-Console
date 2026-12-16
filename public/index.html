@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Inverter Console</title>
-  <meta name="description" content="Monitor solar production, battery charge and grid outages, and manage your WatchPower inverter.">
+  <meta name="description" content="Monitor solar production, battery charge and grid outages, and switch between WatchPower and S-Boost inverters.">
   <meta name="theme-color" content="#f3f7f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121b24" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
   <script>
     // Apply the saved theme before first paint.
     try { const t = localStorage.getItem('wpc.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
@@ -36,6 +36,9 @@
           <span class="brand-sub" id="deviceSub">Connecting…</span>
           <button type="button" id="exit-demo" hidden></button>
         </span>
+        <button type="button" id="switch-inverter" aria-haspopup="dialog" aria-controls="inverters" data-i18n-aria="Switch inverter" hidden>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+        </button>
       </div>
       <nav class="tabs" aria-label="Sections" data-i18n-aria="Sections">
         <a href="#overview" data-tab="overview">
@@ -64,6 +67,8 @@
   <div class="banner" id="banner" hidden></div>
 
   <main id="main" tabindex="-1"></main>
+
+  <dialog id="inverters" class="sheet" aria-labelledby="picker-title"></dialog>
 
   <dialog id="confirm" class="sheet" aria-labelledby="confirmTitle">
     <form method="dialog">

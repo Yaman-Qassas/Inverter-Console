@@ -1,6 +1,5 @@
-// The data layer the dashboard uses. Two interchangeable back ends:
-// CloudApi (your inverter, via the WatchPower cloud) and DemoApi (simulated).
-
+import { selectedAccount, saveLogin, saveSession, canRemember } from './accounts.js';
+import { SBoostClient, REGIONS } from './sboost.js';
 import { CloudClient, CloudError, DEFAULT_API, hashPassword, testUrl } from './cloud.js';
 import { buildLive, buildDay } from './normalize.js';
 import { DemoApi } from './demo.js';
@@ -8,71 +7,20 @@ import { t } from './i18n.js';
 
 export { CloudError };
 
-const KEY = 'wpc.account';
-const MODE_KEY = 'wpc.mode';
-
-function storage(kind) {
-  try {
-    const s = kind === 'local' ? window.localStorage : window.sessionStorage;
-    const probe = '__wpc';
-    s.setItem(probe, '1');
-    s.removeItem(probe);
-    return s;
-  } catch {
-    return null;
-  }
-}
-const local = storage('local');
-const session = storage('session');
-
-function read(s) {
-  try {
-    const v = JSON.parse(s?.getItem(KEY) || 'null');
-    return v && v.username && v.pwdHash ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The saved account, if any: { username, pwdHash, api, session, remembered } */
-export function savedAccount() {
-  const remembered = read(local);
-  if (remembered) return { ...remembered, remembered: true };
-  const tab = read(session);
-  return tab ? { ...tab, remembered: false } : null;
-}
-
-function persist(account) {
-  const { remembered, ...data } = account;
-  (remembered ? local : session)?.setItem(KEY, JSON.stringify(data));
-  (remembered ? session : local)?.removeItem(KEY);
-}
-
-export function forgetAccount() {
-  local?.removeItem(KEY);
-  session?.removeItem(KEY);
-  local?.removeItem(MODE_KEY);
-}
-
-export function wantsDemo() {
-  return local?.getItem(MODE_KEY) === 'demo';
-}
-export function setDemo(on) {
-  if (on) local?.setItem(MODE_KEY, 'demo');
-  else local?.removeItem(MODE_KEY);
-}
-
-export const canRemember = Boolean(local);
-
 class CloudApi {
   mode = 'live';
   constructor(account) {
     this.account = account;
-    this.client = new CloudClient(account, (s) => {
-      this.account.session = s;
-      persist(this.account);
+    this.readOnly = account.provider === 'sboost';
+    const Client = this.readOnly ? SBoostClient : CloudClient;
+    this.client = new Client(account, (session) => {
+      if (account.id) saveSession(account, session);
+      else account.session = session;
     });
     this.cache = new Map();
+  }
+  close() {
+    this.client.close?.();
   }
   get username() {
     return this.account.username;
@@ -80,35 +28,46 @@ class CloudApi {
   async _cached(key, ttl, fn) {
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < ttl) return hit.value;
-    const value = await fn();
+    const value = fn();
     this.cache.set(key, { at: Date.now(), value });
-    return value;
+    try {
+      return await value;
+    } catch (err) {
+      if (this.cache.get(key)?.value === value) this.cache.delete(key);
+      throw err;
+    }
   }
   async devices() {
     return this._cached('devices', 10 * 60_000, () => this.client.listDevices());
   }
   async _device(sn) {
     const list = await this.devices();
-    if (!list.length) throw new CloudError(t('No inverter is registered on this WatchPower account. Add it in the WatchPower app first.'));
-    return list.find((d) => d.sn === sn) || list[0];
+    const device = list.find((d) => d.sn === sn);
+    if (!device) throw new CloudError(t('Inverter unavailable. Choose another inverter or try again.'));
+    return device;
   }
   async live(sn) {
     const dev = await this._device(sn);
-    const data = await this._cached(`live:${dev.sn}`, 20_000, async () => buildLive(await this.client.lastData(dev)));
+    const data = await this._cached(`live:${dev.sn}`, 20_000, async () =>
+      this.readOnly ? this.client.liveData(dev) : buildLive(await this.client.lastData(dev)),
+    );
     return { device: dev, ...data };
   }
   async readingTimezone(sn) {
+    if (this.readOnly) return null;
     const dev = await this._device(sn);
     return this._cached(`timezone:${dev.pn || dev.sn}`, 30 * 60_000, () => this.client.readingTimezone(dev));
   }
   async reportsFreshReadings(sn, plantId) {
     return this.client.reportsFreshReadings(await this._device(sn), plantId);
   }
-  async day(sn, date) {
+  async day(sn, date, detail = 'full') {
     const dev = await this._device(sn);
     const past = date < localDate();
-    const points = await this._cached(`day:${dev.sn}:${date}`, past ? 6 * 3600_000 : 60_000, async () =>
-      buildDay(await this.client.dayData(dev, date)),
+    const key = `day:${dev.sn}:${date}`;
+    const cacheKey = this.readOnly ? key + ':' + detail : key;
+    const points = await this._cached(cacheKey, past ? 6 * 3600_000 : 60_000, async () =>
+      this.readOnly ? this.client.dayPoints(dev, date, detail) : buildDay(await this.client.dayData(dev, date)),
     );
     return { date, points };
   }
@@ -147,25 +106,23 @@ function localDate() {
 }
 
 /** Signs in and returns a ready API. Throws CloudError with a readable message. */
-export async function signIn({ username, password, remember, api }) {
+export async function signIn({ username, password, remember, api = '', provider = 'watchpower', region }) {
   const account = {
-    username: username.trim(),
-    pwdHash: hashPassword(password),
-    api: (api || '').trim() || DEFAULT_API,
-    session: null,
-    remembered: Boolean(remember && local),
+    provider, username: username.trim(), session: null, remembered: Boolean(remember && canRemember),
+    api: provider === 'sboost' ? REGIONS[region] : api.trim() || DEFAULT_API,
   };
+  if (provider === 'watchpower') account.pwdHash = hashPassword(password);
   const cloud = new CloudApi(account);
-  await cloud.client.login(); // verifies the credentials (and persists the session)
-  persist(account);
-  setDemo(false);
+  await cloud.client.login(password);
+  const devices = await cloud.devices();
+  if (!devices.length) throw new CloudError(t('No inverters found on this account.'));
+  saveLogin(account);
   return cloud;
 }
 
-/** Restores the saved account without contacting the cloud. */
-export function resume() {
-  const acc = savedAccount();
-  return acc ? new CloudApi(acc) : null;
+export function resume(id) {
+  const account = selectedAccount(id);
+  return account ? new CloudApi(account) : null;
 }
 
 export function demo() {

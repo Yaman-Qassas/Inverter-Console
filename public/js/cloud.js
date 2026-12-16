@@ -170,9 +170,9 @@ export class CloudClient {
       if (err.kind !== 'cloud') throw err;
     }
     if (!devices.length) devices = (await this.request('queryDevices', { page: 0, pagesize: 50 }))?.device || [];
-    return devices.map((d) => ({
+    return devices.filter((d) => d.sn != null && String(d.sn).trim()).map((d) => ({
       pn: d.pn,
-      sn: d.sn,
+      sn: String(d.sn),
       devcode: Number(d.devcode),
       devaddr: Number(d.devaddr),
       alias: d.devalias || d.alias || d.sn,

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Inverter Console</title>
-  <meta name="description" content="Monitor solar production, battery charge and grid outages, and manage your WatchPower inverter.">
+  <meta name="description" content="Monitor solar production, battery charge and grid outages, and switch between WatchPower and S-Boost inverters.">
   <meta name="theme-color" content="#f3f7f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121b24" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2230%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%2314202b%22%2F%3E%3Cpath%20d%3D%22M17.8%206%2010.5%2017h5.2l-1.3%209%207.3-11h-5.2z%22%20fill%3D%22%23e39a00%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
@@ -795,6 +795,30 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
 [dir="rtl"] .num { unicode-bidi: isolate; }
 .kv dd { overflow-wrap: anywhere; }
 
+/* Inverter switcher */
+#switch-inverter {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0;
+  color: var(--accent); background: var(--panel-2); border: 1px solid var(--rule);
+  border-radius: 10px; cursor: pointer;
+}
+#switch-inverter svg { width: 18px; height: 18px; }
+.picker { padding: 20px; display: grid; gap: 18px; overflow-wrap: anywhere; }
+.picker section { display: grid; gap: 6px; }
+.picker h3 { color: var(--ink-2); font-size: .9rem; margin-bottom: 3px; }
+.inverter-row {
+  display: grid; grid-template-columns: 26px 1fr 20px; gap: 10px; align-items: center;
+  padding: 11px; text-align: start; border-radius: var(--r-md); cursor: pointer;
+  background: var(--panel); border: 1px solid var(--rule);
+}
+.inverter-row svg { width: 100%; color: var(--accent); }
+.inverter-row small { display: block; color: var(--ink-2); }
+.inverter-row[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.inverter-row:hover, #switch-inverter:hover { border-color: var(--accent); }
+.account-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.account { overflow-wrap: anywhere; }
+#d-pick { margin-bottom: 12px; }
+.login-card .select { width: 100%; min-width: 0; min-height: 46px; }
+
 </style>
   <script>
     // Apply the saved theme before first paint.
@@ -818,6 +842,9 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
           <span class="brand-sub" id="deviceSub">Connecting…</span>
           <button type="button" id="exit-demo" hidden></button>
         </span>
+        <button type="button" id="switch-inverter" aria-haspopup="dialog" aria-controls="inverters" data-i18n-aria="Switch inverter" hidden>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+        </button>
       </div>
       <nav class="tabs" aria-label="Sections" data-i18n-aria="Sections">
         <a href="#overview" data-tab="overview">
@@ -846,6 +873,8 @@ th { position: sticky; top: 0; background: var(--panel-2); font-weight: 600; col
   <div class="banner" id="banner" hidden></div>
 
   <main id="main" tabindex="-1"></main>
+
+  <dialog id="inverters" class="sheet" aria-labelledby="picker-title"></dialog>
 
   <dialog id="confirm" class="sheet" aria-labelledby="confirmTitle">
     <form method="dialog">
@@ -959,6 +988,30 @@ function durationText(hours, { gen = false } = {}) {
 
 // ---------------------------------------------------------------- interface text
 const AR = {
+  'Some S-Boost readings are unavailable.': 'بعض قراءات S-Boost غير متاحة.',
+  'Switch inverter': 'تبديل الإنفرتر',
+  'Add account': 'إضافة حساب',
+  'Monitoring app': 'تطبيق المراقبة',
+  'Account region': 'منطقة الحساب',
+  'Asia': 'آسيا',
+  'Europe': 'أوروبا',
+  'Monitoring only': 'للمراقبة فقط',
+  'Exporting to grid': 'تصدير إلى الشبكة',
+  'Experimental monitoring only. Choose the region used in S-Boost.': 'دعم تجريبي للمراقبة فقط. اختر المنطقة المستخدمة في S-Boost.',
+  'Back to inverters': 'العودة إلى الإنفرترات',
+  'Connects directly to the selected cloud.': 'يتصل مباشرةً بالخدمة السحابية المحددة.',
+  'Enter your username.': 'أدخل اسم المستخدم.',
+  'Still connecting…': 'لا يزال الاتصال جاريًا…',
+  'No inverters found on this account.': 'لم يتم العثور على أي إنفرتر في هذا الحساب.',
+  'Inverter unavailable. Choose another inverter or try again.': 'الإنفرتر غير متاح. اختر إنفرتر آخر أو حاول مجددًا.',
+  'Invalid S-Boost device identifier.': 'معرّف جهاز S-Boost غير صالح.',
+  'Select an S-Boost region.': 'اختر منطقة S-Boost.',
+  'Sign in to S-Boost again.': 'سجّل الدخول مجددًا إلى S-Boost.',
+  'S-Boost returned an error ({code}).': 'أعاد S-Boost خطأ ({code}).',
+  'Check your S-Boost login and region.': 'تحقّق من بيانات تسجيل الدخول والمنطقة في S-Boost.',
+  'Could not connect to S-Boost. Check your connection and region.': 'تعذّر الاتصال بـ S-Boost. تحقّق من اتصالك والمنطقة.',
+  'Could not read the S-Boost device list.': 'تعذّر جلب قائمة أجهزة S-Boost.',
+  'No S-Boost readings available.': 'لا توجد قراءات متاحة من S-Boost.',
   // chrome
   'Skip to content': 'انتقل إلى المحتوى',
   Sections: 'الأقسام',
@@ -1860,9 +1913,9 @@ class CloudClient {
       if (err.kind !== 'cloud') throw err;
     }
     if (!devices.length) devices = (await this.request('queryDevices', { page: 0, pagesize: 50 }))?.device || [];
-    return devices.map((d) => ({
+    return devices.filter((d) => d.sn != null && String(d.sn).trim()).map((d) => ({
       pn: d.pn,
-      sn: d.sn,
+      sn: String(d.sn),
       devcode: Number(d.devcode),
       devaddr: Number(d.devaddr),
       alias: d.devalias || d.alias || d.sn,
@@ -1964,6 +2017,362 @@ class CloudClient {
 }
 
 return { DEFAULT_API, testUrl, CloudError, hashPassword, CloudClient };
+})();
+
+__m['accounts.js'] = (() => {
+// Keep each login in its own storage entry. A background token refresh must
+// never re-add a removed login or change the inverter selected in another tab.
+const { DEFAULT_API } = __m['cloud.js'];
+
+const PREFIX = 'wpc.account.';
+const ACTIVE = 'wpc.active';
+const MODE = 'wpc.mode';
+const memory = new Map();
+
+function storage(name) {
+  try {
+    const s = window[name];
+    s.setItem('__wpc', '1');
+    s.removeItem('__wpc');
+    return s;
+  } catch {
+    return null;
+  }
+}
+const local = storage('localStorage');
+const tab = storage('sessionStorage');
+const canRemember = Boolean(local);
+const wantsDemo = () => local?.getItem(MODE) === 'demo';
+function setDemo(on) {
+  if (on) local?.setItem(MODE, 'demo');
+  else local?.removeItem(MODE);
+}
+
+function read(storage, key) {
+  try {
+    return JSON.parse(storage?.getItem(key) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function write(account) {
+  const storage = account.remembered ? local : tab;
+  if (storage) storage.setItem(PREFIX + account.id, JSON.stringify(account));
+  else memory.set(account.id, account);
+}
+
+function accounts() {
+  const all = [...memory.values()];
+  for (const storage of [local, tab]) {
+    if (!storage) continue;
+    for (const key of Object.keys(storage)) {
+      if (!key.startsWith(PREFIX)) continue;
+      const a = read(storage, key);
+      if (a?.username && key === PREFIX + a.id && (a.provider === 'sboost' ? a.session?.token : a.pwdHash)) {
+        all.push({ ...a, remembered: storage === local });
+      }
+    }
+  }
+  return all;
+}
+
+function selectedAccount(id) {
+  const all = accounts();
+  const find = (key) => all.find((a) => a.id === key);
+  return id ? find(id) : find(tab?.getItem(ACTIVE)) || find(local?.getItem(ACTIVE)) || all[0];
+}
+
+function forgetAccount(id) {
+  for (const storage of [local, tab]) {
+    storage?.removeItem(PREFIX + id);
+    if (storage?.getItem(ACTIVE) === id) storage.removeItem(ACTIVE);
+  }
+  memory.delete(id);
+}
+
+function saveSession(account, session) {
+  const saved = selectedAccount(account.id);
+  if (saved && saved.session?.token === account.session?.token) write({ ...saved, session });
+  account.session = session;
+}
+
+// Device-specific preferences follow the same lifetime as their login.
+function saveDevicePrefs(account, sn, prefs) {
+  const saved = selectedAccount(account.id);
+  if (saved) write({ ...saved, preferences: { ...saved.preferences, [sn]: prefs } });
+}
+
+function selectDevice(account, devices, sn) {
+  const saved = selectedAccount(account.id);
+  if (!saved) return;
+  const list = devices.map(({ sn, alias, plant }) => ({ sn, alias, plant }));
+  if (saved.legacy && sn) {
+    const prefs = read(local, 'wpc.prefs');
+    saved.preferences = Object.fromEntries(devices.map((device) => [device.sn, {
+      batteryKwh: device.sn === sn ? prefs?.batteryKwh : null,
+      batteryReserve: device.sn === sn ? prefs?.batteryReserve : null,
+      correction: prefs?.readingCorrections?.[device.sn],
+    }]));
+    delete saved.legacy;
+  }
+  account.preferences = saved.preferences;
+  write({ ...saved, devices: list, sn });
+  tab?.setItem(ACTIVE, account.id);
+  if (saved.remembered) local?.setItem(ACTIVE, account.id);
+  setDemo(false);
+}
+
+// Only replace credentials once the new login and device discovery succeeded.
+function saveLogin(account) {
+  const old = accounts().find((a) => a.provider === account.provider && a.username === account.username && a.api === account.api);
+  account.id = old?.id || Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, '0')).join('');
+  account.sn = old?.sn ?? account.sn;
+  account.preferences = old?.preferences || {};
+  if (old?.legacy) account.legacy = true;
+  write(account);
+  if (old && old.remembered !== account.remembered) {
+    (old.remembered ? local : tab)?.removeItem(PREFIX + old.id);
+    if (old.remembered && local.getItem(ACTIVE) === old.id) local.removeItem(ACTIVE);
+  }
+}
+
+// Migrate in place, keeping a tab-only login out of persistent storage.
+for (const storage of [local, tab]) {
+  const old = read(storage, 'wpc.account');
+  if (old?.username && old.pwdHash) {
+    saveLogin({ ...old, provider: 'watchpower', api: old.api || DEFAULT_API,
+      remembered: storage === local, devices: [], sn: local?.getItem('wpc.sn'), legacy: true });
+    storage.removeItem('wpc.account');
+    local?.removeItem('wpc.sn');
+  }
+}
+
+return { canRemember, wantsDemo, setDemo, accounts, selectedAccount, forgetAccount, saveSession, saveDevicePrefs, selectDevice, saveLogin };
+})();
+
+__m['sboost.js'] = (() => {
+// Read-only adapter for the CHISAGE S-Boost web portal (chisagesbt.com).
+// Its public OEM configuration names the s-boost source and these two regions.
+const { CloudError } = __m['cloud.js'];
+const { normalizeReadingTime, isNum, ymd } = __m['format.js'];
+const { t } = __m['i18n.js'];
+
+const REGIONS = { Asia: 'https://pv.inteless.com', Europe: 'https://euapi.inteless.com' };
+
+function number(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  return isNum(Number(value)) ? Number(value) : null;
+}
+
+function segment(value) {
+  if (value == null || !String(value).trim() || /^\.{1,2}$/.test(value)) throw new CloudError(t('Invalid S-Boost device identifier.'));
+  return encodeURIComponent(value);
+}
+
+class SBoostClient {
+  constructor(account, onSession = () => {}) {
+    if (!Object.values(REGIONS).includes(account.api)) throw new CloudError(t('Select an S-Boost region.'));
+    this.origin = account.api;
+    this.username = account.username;
+    this.session = account.session;
+    this.onSession = onSession;
+    this.controller = new AbortController();
+  }
+
+  close() {
+    this.controller.abort();
+  }
+
+  async request(path, { body, token } = {}) {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const { signal } = this.controller;
+    if (signal.aborted) throw signal.reason;
+    signal.addEventListener('abort', abort);
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(this.origin + path, {
+        method: body ? 'POST' : 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store',
+        headers: body ? { 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + token },
+        body: body ? JSON.stringify(body) : undefined, signal: controller.signal,
+      });
+      if (res.status === 401) throw new CloudError(t('Sign in to S-Boost again.'), 401, 'auth');
+      if (!res.ok) throw new CloudError(t('S-Boost returned an error ({code}).', { code: res.status }), res.status);
+      const response = await res.json();
+      if (response.code !== 0) {
+        if (body) throw new CloudError(t('Check your S-Boost login and region.'), response.code, 'auth');
+        throw new CloudError(t('S-Boost returned an error ({code}).', { code: response.code }), response.code);
+      }
+      return response.data;
+    } catch (err) {
+      if (err instanceof CloudError) throw err;
+      throw new CloudError(t('Could not connect to S-Boost. Check your connection and region.'), null, 'network');
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+    }
+  }
+
+  async login(password) {
+    const body = password
+      ? { username: this.username, password, grant_type: 'password', client_id: 'csp-web', source: 's-boost' }
+      : { grant_type: 'refresh_token', refresh_token: this.session?.refreshToken, appRefresh: false };
+    if (!password && !body.refresh_token) throw new CloudError(t('Sign in to S-Boost again.'), 401, 'auth');
+    const data = await this.request('/oauth/token', { body });
+    if (!data?.access_token) throw new CloudError(t('Check your S-Boost login and region.'), 401, 'auth');
+    this.session = {
+      token: data.access_token, refreshToken: data.refresh_token || body.refresh_token,
+      expiresAt: data.expires_in ? Date.now() + Number(data.expires_in) * 1000 - 30000 : null,
+    };
+    this.onSession(this.session);
+  }
+
+  async get(path, params) {
+    const url = '/api/v1/' + path + (params ? '?' + new URLSearchParams(params) : '');
+    const session = this.session;
+    if (session && (!session.expiresAt || Date.now() < session.expiresAt)) {
+      try {
+        return await this.request(url, { token: session.token });
+      } catch (err) {
+        if (err.code !== 401) throw err;
+      }
+    }
+    // Parallel readings can all encounter the same expired token.
+    if (this.session === session) {
+      this.renewing ??= this.login().finally(() => { this.renewing = null; });
+      await this.renewing;
+    }
+    return this.request(url, { token: this.session.token });
+  }
+
+  async list(path, params) {
+    const all = [];
+    for (let page = 1; ; page++) {
+      const data = await this.get(path, { ...params, page, limit: 10 });
+      if (!Array.isArray(data?.infos)) throw new CloudError(t('Could not read the S-Boost device list.'));
+      all.push(...data.infos);
+      if (!data.infos.length || all.length >= (data.total ?? 0)) return all;
+    }
+  }
+
+  async listDevices() {
+    const plants = await this.list('plants', { name: '', status: '', type: -1, sortCol: 'createAt', order: 2, countryCode: '' });
+    const devices = new Map();
+    for (const plant of plants) {
+      const list = await this.list('plant/' + segment(plant.id) + '/inverters', { stationId: plant.id, type: -2, status: -1, sn: '' });
+      for (const d of list) {
+        if (!d.sn) continue;
+        const sn = String(d.sn);
+        devices.set(sn, { sn, alias: d.alias || d.name || plant.name || sn, plant: plant.name, plantId: plant.id });
+      }
+    }
+    return [...devices.values()];
+  }
+
+  async liveData(device) {
+    const sn = segment(device.sn);
+    // The portal may reject one channel on models without that sensor.
+    const results = await Promise.allSettled([
+      this.get('inverter/' + sn + '/realtime/input'),
+      this.get('inverter/grid/' + sn + '/realtime', { sn: device.sn }),
+      this.get('inverter/load/' + sn + '/realtime', { sn: device.sn }),
+      this.get('inverter/battery/' + sn + '/realtime', { sn: device.sn, lan: 'en' }),
+    ]);
+    const failures = results.filter((r) => r.status === 'rejected');
+    const auth = failures.find((r) => r.reason.kind === 'auth');
+    if (auth) throw auth.reason;
+    if (failures.length === results.length) throw failures[0].reason;
+    const live = sboostLive(...results.map((r) => r.value || {}));
+    return { ...live, partial: failures.length > 0 };
+  }
+
+  async dayPoints(device, date, detail) {
+    const sn = segment(device.sn);
+    const series = [
+      ['pv', 'inverter/' + sn + '/output/day', 'ppv'],
+      ['load', 'inverter/load/' + sn + '/day', 'pac'],
+      ['grid', 'inverter/grid/' + sn + '/day', 'pac'],
+      ['soc', 'inverter/battery/' + sn + '/day', 'soc'],
+      ['bv', 'inverter/battery/' + sn + '/day', 'v_bms'],
+      ['bp', 'inverter/battery/' + sn + '/day', 'p_bms'],
+      ['gv', 'equip/chart/' + sn + '/day', 'v_r,v_s,v_t'],
+    ];
+    const points = new Map();
+    // Some models omit whole series. Never substitute a zero for missing data.
+    let failure;
+    for (const [key, path, column] of series) {
+      if (detail === 'outages' && key !== 'gv') continue;
+      if (detail === 'summary' && !['pv', 'grid', 'gv'].includes(key)) continue;
+      const params = { date, lan: 'en', column };
+      if (key === 'gv') Object.assign(params, { module: 'Grid', sn: device.sn });
+      try {
+        const data = await this.get(path, params);
+        addSeries(points, date, key, data?.infos || []);
+      } catch (err) {
+        if (!(err instanceof CloudError) || err.kind !== 'cloud' || err.code === 429) throw err;
+        failure = err;
+      }
+    }
+    if (!points.size && failure) throw failure;
+    return [...points.values()].sort((a, b) => a.t.localeCompare(b.t));
+  }
+}
+
+function sboostLive(pv, grid, load, battery) {
+  const firstString = pv.pvIV?.[0];
+  const bp = number(battery.power);
+  const current = number(battery.current);
+  const gp = number(grid.pac);
+  // Status 1 means buying/charging and 2 means selling/discharging.
+  const signed = (value, status) => value == null ? null
+    : Number(status) === 2 ? -Math.abs(value) : Number(status) === 1 ? Math.abs(value) : value;
+  const amps = signed(current, battery.status);
+  const metrics = {
+    pvPower: number(pv.pac), pvVoltage: number(firstString?.vpv), pvCurrent: number(firstString?.ipv),
+    gridPower: signed(gp, grid.status), gridVoltage: number(grid.vip?.[0]?.volt), gridFrequency: number(grid.fac),
+    loadPower: number(load.totalPower), outputVoltage: number(load.vip?.[0]?.volt), outputFrequency: number(load.loadFac),
+    batteryPower: signed(bp, battery.status), batteryVoltage: number(battery.voltage), batterySoc: number(battery.soc),
+    chargeCurrent: amps == null ? null : Math.max(0, amps), dischargeCurrent: amps == null ? null : Math.max(0, -amps),
+  };
+  if (!Object.values(metrics).some(isNum)) throw new CloudError(t('No S-Boost readings available.'));
+  const readings = [];
+  for (const [group, data] of Object.entries({ Solar: pv, Grid: grid, Home: load, Battery: battery })) {
+    for (const [key, val] of Object.entries(data)) {
+      if (typeof val === 'number' || typeof val === 'string') readings.push({ title: group + ' · ' + key, val, unit: '' });
+    }
+  }
+  const time = normalizeReadingTime(pv.time ?? load.time ?? grid.time ?? battery.time);
+  return { metrics, readings, time: time && isNum(Date.parse(time)) ? time : null };
+}
+
+// Join records by wall time, not by array index. The dashboard totals grid
+// imports only. A negative reading is export, not negative consumption.
+function addSeries(points, date, key, infos) {
+  for (const series of infos) {
+    for (const record of series.records || []) {
+      let time = normalizeReadingTime(record.time);
+      if (/^\d\d:\d\d/.test(time)) time = date + 'T' + time;
+      if (!time || !isNum(Date.parse(time))) continue;
+      if (/(Z|[+-]\d\d:?\d\d)$/.test(time)) {
+        const d = new Date(time);
+        time = ymd(d) + 'T' + d.toTimeString().slice(0, 8);
+      }
+      if (!time.startsWith(date + 'T')) continue;
+      const stamp = time.length === 16 ? time + ':00' : time.slice(0, 19);
+      const value = number(record.value);
+      if (value == null) continue;
+      const point = points.get(stamp) || { t: stamp, pv: null, load: null, grid: null, soc: null, bv: null, bp: null, gv: null };
+      const v = /^kw$/i.test(series.unit) ? value * 1000 : value;
+      if (key === 'pv') point.pv = (point.pv ?? 0) + v;
+      else if (key === 'grid') point.grid = Math.max(0, v);
+      else if (point[key] == null) point[key] = v;
+      points.set(stamp, point);
+    }
+  }
+}
+
+return { REGIONS, SBoostClient, sboostLive, addSeries };
 })();
 
 __m['grid.js'] = (() => {
@@ -2524,9 +2933,8 @@ return { DemoApi };
 })();
 
 __m['api.js'] = (() => {
-// The data layer the dashboard uses. Two interchangeable back ends:
-// CloudApi (your inverter, via the WatchPower cloud) and DemoApi (simulated).
-
+const { selectedAccount, saveLogin, saveSession, canRemember } = __m['accounts.js'];
+const { SBoostClient, REGIONS } = __m['sboost.js'];
 const { CloudClient, CloudError, DEFAULT_API, hashPassword, testUrl } = __m['cloud.js'];
 const { buildLive, buildDay } = __m['normalize.js'];
 const { DemoApi } = __m['demo.js'];
@@ -2534,71 +2942,20 @@ const { t } = __m['i18n.js'];
 
 
 
-const KEY = 'wpc.account';
-const MODE_KEY = 'wpc.mode';
-
-function storage(kind) {
-  try {
-    const s = kind === 'local' ? window.localStorage : window.sessionStorage;
-    const probe = '__wpc';
-    s.setItem(probe, '1');
-    s.removeItem(probe);
-    return s;
-  } catch {
-    return null;
-  }
-}
-const local = storage('local');
-const session = storage('session');
-
-function read(s) {
-  try {
-    const v = JSON.parse(s?.getItem(KEY) || 'null');
-    return v && v.username && v.pwdHash ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The saved account, if any: { username, pwdHash, api, session, remembered } */
-function savedAccount() {
-  const remembered = read(local);
-  if (remembered) return { ...remembered, remembered: true };
-  const tab = read(session);
-  return tab ? { ...tab, remembered: false } : null;
-}
-
-function persist(account) {
-  const { remembered, ...data } = account;
-  (remembered ? local : session)?.setItem(KEY, JSON.stringify(data));
-  (remembered ? session : local)?.removeItem(KEY);
-}
-
-function forgetAccount() {
-  local?.removeItem(KEY);
-  session?.removeItem(KEY);
-  local?.removeItem(MODE_KEY);
-}
-
-function wantsDemo() {
-  return local?.getItem(MODE_KEY) === 'demo';
-}
-function setDemo(on) {
-  if (on) local?.setItem(MODE_KEY, 'demo');
-  else local?.removeItem(MODE_KEY);
-}
-
-const canRemember = Boolean(local);
-
 class CloudApi {
   mode = 'live';
   constructor(account) {
     this.account = account;
-    this.client = new CloudClient(account, (s) => {
-      this.account.session = s;
-      persist(this.account);
+    this.readOnly = account.provider === 'sboost';
+    const Client = this.readOnly ? SBoostClient : CloudClient;
+    this.client = new Client(account, (session) => {
+      if (account.id) saveSession(account, session);
+      else account.session = session;
     });
     this.cache = new Map();
+  }
+  close() {
+    this.client.close?.();
   }
   get username() {
     return this.account.username;
@@ -2606,35 +2963,46 @@ class CloudApi {
   async _cached(key, ttl, fn) {
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < ttl) return hit.value;
-    const value = await fn();
+    const value = fn();
     this.cache.set(key, { at: Date.now(), value });
-    return value;
+    try {
+      return await value;
+    } catch (err) {
+      if (this.cache.get(key)?.value === value) this.cache.delete(key);
+      throw err;
+    }
   }
   async devices() {
     return this._cached('devices', 10 * 60_000, () => this.client.listDevices());
   }
   async _device(sn) {
     const list = await this.devices();
-    if (!list.length) throw new CloudError(t('No inverter is registered on this WatchPower account. Add it in the WatchPower app first.'));
-    return list.find((d) => d.sn === sn) || list[0];
+    const device = list.find((d) => d.sn === sn);
+    if (!device) throw new CloudError(t('Inverter unavailable. Choose another inverter or try again.'));
+    return device;
   }
   async live(sn) {
     const dev = await this._device(sn);
-    const data = await this._cached(`live:${dev.sn}`, 20_000, async () => buildLive(await this.client.lastData(dev)));
+    const data = await this._cached(`live:${dev.sn}`, 20_000, async () =>
+      this.readOnly ? this.client.liveData(dev) : buildLive(await this.client.lastData(dev)),
+    );
     return { device: dev, ...data };
   }
   async readingTimezone(sn) {
+    if (this.readOnly) return null;
     const dev = await this._device(sn);
     return this._cached(`timezone:${dev.pn || dev.sn}`, 30 * 60_000, () => this.client.readingTimezone(dev));
   }
   async reportsFreshReadings(sn, plantId) {
     return this.client.reportsFreshReadings(await this._device(sn), plantId);
   }
-  async day(sn, date) {
+  async day(sn, date, detail = 'full') {
     const dev = await this._device(sn);
     const past = date < localDate();
-    const points = await this._cached(`day:${dev.sn}:${date}`, past ? 6 * 3600_000 : 60_000, async () =>
-      buildDay(await this.client.dayData(dev, date)),
+    const key = `day:${dev.sn}:${date}`;
+    const cacheKey = this.readOnly ? key + ':' + detail : key;
+    const points = await this._cached(cacheKey, past ? 6 * 3600_000 : 60_000, async () =>
+      this.readOnly ? this.client.dayPoints(dev, date, detail) : buildDay(await this.client.dayData(dev, date)),
     );
     return { date, points };
   }
@@ -2673,25 +3041,23 @@ function localDate() {
 }
 
 /** Signs in and returns a ready API. Throws CloudError with a readable message. */
-async function signIn({ username, password, remember, api }) {
+async function signIn({ username, password, remember, api = '', provider = 'watchpower', region }) {
   const account = {
-    username: username.trim(),
-    pwdHash: hashPassword(password),
-    api: (api || '').trim() || DEFAULT_API,
-    session: null,
-    remembered: Boolean(remember && local),
+    provider, username: username.trim(), session: null, remembered: Boolean(remember && canRemember),
+    api: provider === 'sboost' ? REGIONS[region] : api.trim() || DEFAULT_API,
   };
+  if (provider === 'watchpower') account.pwdHash = hashPassword(password);
   const cloud = new CloudApi(account);
-  await cloud.client.login(); // verifies the credentials (and persists the session)
-  persist(account);
-  setDemo(false);
+  await cloud.client.login(password);
+  const devices = await cloud.devices();
+  if (!devices.length) throw new CloudError(t('No inverters found on this account.'));
+  saveLogin(account);
   return cloud;
 }
 
-/** Restores the saved account without contacting the cloud. */
-function resume() {
-  const acc = savedAccount();
-  return acc ? new CloudApi(acc) : null;
+function resume(id) {
+  const account = selectedAccount(id);
+  return account ? new CloudApi(account) : null;
 }
 
 function demo() {
@@ -2700,7 +3066,7 @@ function demo() {
 
 
 
-return { CloudError, DEFAULT_API, testUrl, savedAccount, forgetAccount, wantsDemo, setDemo, canRemember, signIn, resume, demo };
+return { CloudError, DEFAULT_API, testUrl, signIn, resume, demo };
 })();
 
 __m['chart.js'] = (() => {
@@ -3101,7 +3467,9 @@ return { calendarDate, shiftDate, historyPeriod, dayEnergy, summarizeHistory };
 })();
 
 __m['app.js'] = (() => {
-const { signIn, resume, demo, forgetAccount, wantsDemo, setDemo, canRemember, savedAccount, DEFAULT_API, testUrl } = __m['api.js'];
+const { signIn, resume, demo, DEFAULT_API, testUrl } = __m['api.js'];
+const { accounts, forgetAccount, wantsDemo, setDemo, canRemember, selectDevice, saveDevicePrefs } = __m['accounts.js'];
+const { REGIONS } = __m['sboost.js'];
 const { lineChart, getZoom, setZoom, onZoom, redrawCharts } = __m['chart.js'];
 const { gridTimeline, gridStreak, GRID_ON_VOLTS } = __m['grid.js'];
 const { power, powerText, fixed, kwh, duration, ago, parseLocal, ymd, esc, isNum, setPowerUnits, bidi, setClockFormat, deviceClockFormat, timeOfDay, axisTime, stampTime, clockTime, clockDateTime, readingAge, looksLikeLocalTimeInUtc, observedReadingClock } = __m['format.js'];
@@ -3147,6 +3515,7 @@ const state = {
   values: {}, // setting id -> key
   pending: new Set(),
   prefs: loadPrefs(),
+  devicePrefs: {},
 };
 let view = null; // { name, update?, destroy? }
 setPowerUnits(state.prefs.powerUnits);
@@ -3158,13 +3527,7 @@ const STALE_MS = 20 * 60_000; // ~4 missed uploads
 function noteReading(live) {
   const m = live?.metrics || {};
   const sig = [live?.time, m.pvPower, m.loadPower, m.batteryVoltage, m.batterySoc, m.gridVoltage].join('|');
-  const key = `wpc.seen.${live?.device?.sn || 'default'}`;
-  let rec = null;
-  try {
-    rec = JSON.parse(store.get(key) || 'null');
-  } catch {
-    /* ignore */
-  }
+  const rec = state.devicePrefs.seen;
   const now = Date.now();
   const observedAt = rec?.sig === sig && isNum(rec.observedAt) ? rec.observedAt : now;
   let samples = Array.isArray(rec?.samples) ? rec.samples : [];
@@ -3172,8 +3535,8 @@ function noteReading(live) {
     samples = [...samples.slice(-2), { time: live.time, seenAt: observedAt }];
   }
   if (samples !== rec?.samples || observedAt !== rec?.observedAt || sig !== rec?.sig) {
-    rec = { sig, observedAt, samples };
-    store.set(key, JSON.stringify(rec));
+    state.devicePrefs.seen = { sig, observedAt, samples };
+    saveInverterPrefs();
   }
   state.seenAt = observedAt;
   state.clockSamples = live?.time ? samples : [];
@@ -3188,7 +3551,7 @@ function deviceToday() {
 let pollTimer = null;
 
 function loadPrefs() {
-  const d = { batteryKwh: null, refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [], clock: deviceClockFormat(), lang: /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' };
+  const d = { refreshSec: 60, theme: 'system', powerUnits: 'W', hiddenSeries: [], clock: deviceClockFormat(), lang: /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' };
   try {
     return { ...d, ...JSON.parse(store.get('wpc.prefs') || '{}') };
   } catch {
@@ -3199,8 +3562,16 @@ function savePrefs() {
   store.set('wpc.prefs', JSON.stringify(state.prefs));
 }
 
+function saveInverterPrefs() {
+  if (state.api.account) saveDevicePrefs(state.api.account, state.sn, state.devicePrefs);
+  else {
+    state.prefs.demo = state.devicePrefs;
+    savePrefs();
+  }
+}
+
 function readingCorrection() {
-  const hours = state.prefs.readingCorrections?.[state.sn];
+  const hours = state.devicePrefs.correction;
   return isNum(hours) && Math.abs(hours) <= 26 ? hours : 0;
 }
 
@@ -3260,48 +3631,136 @@ async function init() {
   $('#themeBtn').addEventListener('click', toggleTheme);
   $('#langBtn').addEventListener('click', () => switchLang(getLang() === 'ar' ? 'en' : 'ar'));
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', syncTopButtons);
-  window.addEventListener('hashchange', () => state.api && route());
+  window.addEventListener('hashchange', () => state.sn && route());
   $('#exit-demo').onclick = () => signOut();
   $('#freshness').addEventListener('click', () => refresh(true));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.api) refresh();
   });
+  $('#switch-inverter').onclick = showInverters;
+  window.addEventListener('storage', (event) => {
+    const account = state.api?.account;
+    if (account?.remembered && event.newValue === null && !accounts().some((a) => a.id === account.id)) {
+      $('#inverters').close();
+      $('#confirm').close();
+      start(resume());
+    }
+  });
   const api = resume() || (wantsDemo() ? demo() : null);
   if (!api) return renderLogin();
-  state.api = api;
-  await start();
+  await start(api);
 }
 
-async function start() {
+function resetDashboard() {
+  clearTimeout(pollTimer);
+  state.api?.close?.();
+  view?.destroy?.();
+  view = null;
+  setZoom('today', null);
+  setZoom('hist', null);
+  $('#toasts').replaceChildren();
+  $('#banner').hidden = true;
+  $('#exit-demo').hidden = true;
+  $('#switch-inverter').hidden = true;
+  $('.tabs').hidden = true;
+  $('#freshness').hidden = true;
+  Object.assign(state, {
+    api: null, devices: [], sn: null, live: null, liveError: null, seenAt: null, loading: false,
+    today: null, todayError: false, yesterday: null, yesterdayLoading: false, settings: null,
+    pending: new Set(), values: {}, priorityTried: null, devicePrefs: {},
+  });
+  resetReadingClock();
+}
+
+function accountLabel(account) {
+  let source = 'WatchPower';
+  if (account.provider === 'sboost') source = 'S-Boost · ' + t(account.api === REGIONS.Europe ? 'Europe' : 'Asia');
+  else if (account.api !== DEFAULT_API) source += ' · ' + new URL(account.api).host;
+  return source + ' · ' + account.username;
+}
+
+async function start(api, requested = api?.account?.sn) {
+  resetDashboard();
+  if (!api) return renderLogin();
+  state.api = api;
   document.body.classList.remove('signed-out');
   syncTopButtons();
-  document.querySelector('.tabs').hidden = false;
-  $('#freshness').hidden = false;
+  $('#switch-inverter').hidden = !api.account;
+  $('#switch-inverter').title = t('Switch inverter');
+  $('#deviceName').textContent = requested || t('Inverter Console');
+  $('#deviceSub').hidden = !api.account;
+  $('#deviceSub').textContent = api.account ? accountLabel(api.account) : '';
   main.innerHTML = `<section class="panel hero"><div class="hero-state"><p class="hero-headline"><span class="skeleton">${t('Connecting to your inverter')}</span></p></div></section>`;
   try {
-    state.devices = await state.api.devices();
+    const devices = await api.devices();
+    if (state.api !== api) return;
+    state.devices = devices;
+    const sn = requested || devices[0]?.sn;
+    if (api.account) selectDevice(api.account, devices, sn);
+    if (!devices.some((d) => d.sn === sn)) {
+      return showFatal(new Error(t('Inverter unavailable. Choose another inverter or try again.')), requested);
+    }
+    state.sn = sn;
+    const prefs = api.account?.preferences;
+    if (api.mode === 'demo') state.devicePrefs = state.prefs.demo || {};
+    else if (prefs && Object.hasOwn(prefs, sn)) state.devicePrefs = prefs[sn];
   } catch (err) {
-    if (err.kind === 'auth') return signOut({ message: t('{msg} Sign in again.', { msg: err.message }), keepUsername: true });
-    showFatal(err);
+    if (state.api === api) showFatal(err, requested);
     return;
   }
-  const saved = store.get('wpc.sn');
-  state.sn = state.devices.find((d) => d.sn === saved)?.sn || state.devices[0]?.sn || null;
+  $('.tabs').hidden = false;
+  $('[data-tab="controls"]').hidden = Boolean(api.readOnly);
+  $('#freshness').hidden = false;
+  renderChrome();
   route();
   refresh(true);
 }
 
-function signOut({ message = '', keepUsername = false } = {}) {
-  clearTimeout(pollTimer);
-  const username = keepUsername ? savedAccount()?.username || state.api?.username : '';
-  if (state.api?.mode === 'live') forgetAccount();
+function signOut() {
+  if (state.api?.account) forgetAccount(state.api.account.id);
   setDemo(false);
-  view?.destroy?.();
-  view = null;
-  Object.assign(state, { api: null, devices: [], sn: null, live: null, liveError: null, seenAt: null, today: null, todayError: false, yesterday: null, settings: null, values: {}, priorityTried: null });
-  resetReadingClock();
-  $('#banner').hidden = true;
-  renderLogin({ message, username });
+  start(resume());
+}
+
+function addAccount(previous = null, message = '') {
+  resetDashboard();
+  renderLogin({ previous, message });
+}
+
+function showInverters() {
+  const dialog = $('#inverters');
+  const all = accounts();
+  dialog.innerHTML = `<div class="picker">
+    <h2 id="picker-title">${t('Switch inverter')}</h2>
+    ${all.map((account, i) => `<section>
+      <h3><bdi>${esc(accountLabel(account))}</bdi></h3>
+      ${(account.devices || []).map((device, j) => {
+        const current = state.api?.account?.id === account.id && device.sn === state.sn;
+        return `<button class="inverter-row" type="button" data-account="${i}" data-device="${j}" aria-pressed="${current}">
+          ${ICON.inverter}<span><strong dir="auto">${esc(device.alias || device.sn)}</strong>
+          <small><bdi>${esc([device.plant !== device.alias && device.plant, device.sn].filter(Boolean).join(' · '))}</bdi></small></span>
+          ${current ? ICON.check : ''}
+        </button>`;
+      }).join('') || `<button class="btn" type="button" data-account="${i}">${t('Try again')}</button>`}
+    </section>`).join('')}
+    <div class="sheet-actions">
+      <button class="btn ghost" type="button" id="picker-close">${t('Cancel')}</button>
+      <button class="btn primary" type="button" id="picker-add">+ ${t('Add account')}</button>
+    </div>
+  </div>`;
+  $('#picker-close').onclick = () => dialog.close();
+  $('#picker-add').onclick = () => {
+    dialog.close();
+    addAccount();
+  };
+  dialog.querySelectorAll('[data-account]').forEach((button) => {
+    button.onclick = () => {
+      const a = all[button.dataset.account];
+      dialog.close();
+      if (button.getAttribute('aria-pressed') !== 'true') start(resume(a.id), a.devices?.[button.dataset.device]?.sn);
+    };
+  });
+  dialog.showModal();
 }
 
 function schedule() {
@@ -3310,7 +3769,7 @@ function schedule() {
 }
 
 async function refresh(manual = false) {
-  if (state.loading || !state.api) return;
+  if (state.loading || !state.sn) return;
   const { api, sn } = state;
   const current = () => state.api === api && state.sn === sn;
   state.loading = true;
@@ -3323,6 +3782,11 @@ async function refresh(manual = false) {
     noteReading(state.live);
     setFreshness();
     updateReadingClock(api, sn, live.time);
+    // Show live readings immediately while the portal loads the chart series.
+    if (api.readOnly) {
+      renderChrome();
+      view?.update?.();
+    }
     const today = deviceToday();
     if (!state.today || state.today.date !== today || Date.now() - state.today.at > 5 * 60_000 || manual) {
       const d = await api.day(sn, today).catch(() => null);
@@ -3335,19 +3799,21 @@ async function refresh(manual = false) {
   } catch (err) {
     if (!current()) return;
     if (err.kind === 'auth') {
-      state.loading = false;
-      return signOut({ message: t('{msg} Sign in again.', { msg: err.message }), keepUsername: true });
+      resetDashboard();
+      state.api = api;
+      $('#switch-inverter').hidden = false;
+      return showFatal(err, sn);
     }
     state.liveError = err;
     if (manual) toast(err.message, 'bad');
   } finally {
-    state.loading = false;
     if (current()) {
+      state.loading = false;
       setFreshness();
       renderChrome();
       view?.update?.();
       schedule();
-    } else if (state.api) refresh(true);
+    }
   }
 }
 
@@ -3377,7 +3843,7 @@ function setFreshness() {
   const cadence = t('Inverter readings usually arrive every 5 minutes.');
   const clock = age?.date ?? parseLocal(state.live?.time);
   const clockLabel = age ? 'Reading time on this device is {clock}.' : 'Inverter clock: {clock}.';
-  const unverified = (!age || observedClock) && reportedAge && t('Unverified WatchPower age is {ago}.', { ago: ago(reportedAge.date) });
+  const unverified = !state.api?.readOnly && (!age || observedClock) && reportedAge && t('Unverified WatchPower age is {ago}.', { ago: ago(reportedAge.date) });
   btn.title = [age || state.live ? detail : status, unverified, isNum(clock?.getTime()) && t(clockLabel, { clock: clockDateTime(clock) }), cadence, t('Click to refresh.')].filter(Boolean).join(' ');
   btn.setAttribute('aria-label', `${age || state.live ? detail : status}. ${t('Refresh now')}`);
   if (note) {
@@ -3393,9 +3859,11 @@ function renderChrome() {
   const dev = state.live?.device || state.devices.find((d) => d.sn === state.sn);
   if (dev) {
     const simulated = state.api.mode === 'demo';
-    $('#deviceName').textContent = simulated ? t('Home inverter') : dev.alias || t('Inverter');
+    const sameAlias = state.devices.some((d) => d.sn !== dev.sn && d.alias === dev.alias);
+    $('#deviceName').textContent = simulated ? t('Home inverter') : sameAlias ? dev.alias + ' · ' + dev.sn : dev.alias || dev.sn;
     $('#deviceSub').hidden = simulated;
-    $('#deviceSub').textContent = dev.plant || t('Serial {sn}', { sn: dev.sn });
+    $('#deviceSub').textContent = simulated ? '' : accountLabel(state.api.account);
+    $('#switch-inverter').title = t('Switch inverter') + ' · ' + dev.sn;
     $('#exit-demo').hidden = !simulated;
     $('#exit-demo').textContent = t('Demo · Exit');
     $('#exit-demo').title = t('Sign in to your inverter');
@@ -3405,6 +3873,9 @@ function renderChrome() {
   if (state.liveError) {
     const tip = state.liveError.kind === 'network' ? ` ${t('If you use a VPN, try turning it off.')}` : '';
     notes.push(`<div class="bad">${ICON.alert}<span>${esc(t("Couldn't load new data: {msg}", { msg: state.liveError.message }))}${esc(tip)}</span><button class="btn ghost" type="button" data-retry>${t('Try again')}</button></div>`);
+  }
+  if (state.live?.partial && !state.liveError) {
+    notes.push(`<div class="warn">${ICON.alert}<span>${t('Some S-Boost readings are unavailable.')}</span></div>`);
   }
   if (state.todayError && !state.liveError) {
     const message = t(state.today ? 'Daily totals and charts may be out of date.' : 'Daily totals and charts are unavailable.');
@@ -3478,12 +3949,14 @@ function switchLang(l) {
     // Keep the existing inputs, including password-manager values and custom server.
     document.title = `${t('Sign in')} | ${t('Inverter Console')}`;
     $('#deviceName').textContent = t('Inverter Console');
-    $('#deviceSub').textContent = t('For WatchPower inverters');
+    $('#deviceSub').textContent = 'WatchPower · S-Boost';
+    for (const option of $('#l-region').options) option.textContent = t(option.value);
     $('#l-err').textContent = '';
     $('#l-help').hidden = true;
     $('#l-show').setAttribute('aria-label', t($('#l-pw').type === 'password' ? 'Show password' : 'Hide password'));
     return;
   }
+  if (!state.sn) return;
   setFreshness();
   renderChrome();
   route();
@@ -3503,6 +3976,10 @@ function route() {
   }
   const path = historyRoute?.[1] || hash;
   const isOutages = path === 'history-outages' || path === 'outages';
+  if (path === 'controls' && state.api.readOnly) {
+    history.replaceState(null, '', '#overview');
+    return route();
+  }
   const name = isOutages ? 'history' : ['overview', 'history', 'controls', 'device'].includes(path) ? path : 'overview';
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
@@ -3518,7 +3995,7 @@ function route() {
 route.first = true;
 
 // ---------------------------------------------------------------- shared helpers
-function runtime(m, kwhCap = state.prefs.batteryKwh, reserve = state.prefs.batteryReserve ?? 10) {
+function runtime(m, kwhCap = state.devicePrefs.batteryKwh, reserve = state.devicePrefs.batteryReserve ?? 10) {
   if (!isNum(kwhCap) || kwhCap <= 0 || !isNum(m?.batterySoc) || !isNum(m.batteryPower)) return null;
   const usable = (soc) => (kwhCap * 1000 * Math.max(0, soc)) / 100;
   if (m.batteryPower < -TH) {
@@ -3559,8 +4036,8 @@ function editBatteryEstimate() {
     </form>`;
   main.append(dialog);
   const size = $('#estimate-size'), reserve = $('#estimate-reserve'), result = $('output', dialog);
-  size.value = state.prefs.batteryKwh ?? '';
-  reserve.value = state.prefs.batteryReserve ?? 10;
+  size.value = state.devicePrefs.batteryKwh ?? '';
+  reserve.value = state.devicePrefs.batteryReserve ?? 10;
   const preview = () => {
     result.hidden = !size.validity.valid || !reserve.validity.valid;
     if (result.hidden) return;
@@ -3580,9 +4057,9 @@ function editBatteryEstimate() {
   dialog.onclose = () => dialog.remove();
   $('form', dialog).onsubmit = (event) => {
     event.preventDefault();
-    state.prefs.batteryKwh = size.valueAsNumber;
-    state.prefs.batteryReserve = reserve.valueAsNumber;
-    savePrefs();
+    state.devicePrefs.batteryKwh = size.valueAsNumber;
+    state.devicePrefs.batteryReserve = reserve.valueAsNumber;
+    saveInverterPrefs();
     dialog.close();
     renderChrome();
     view?.update?.();
@@ -3784,11 +4261,12 @@ function todayGrid() {
   if (streak && streak.since <= 1e-6 && !yest && state.api && !state.yesterdayLoading) {
     const { api, sn } = state;
     state.yesterdayLoading = true;
-    api.day(sn, prevDate(date))
+    api.day(sn, prevDate(date), 'outages')
       .catch(() => ({ date: prevDate(date), points: [] }))
       .then((day) => {
+        if (api !== state.api || sn !== state.sn) return;
         state.yesterdayLoading = false;
-        if (api !== state.api || sn !== state.sn || date !== state.today?.date) return;
+        if (date !== state.today?.date) return;
         state.yesterday = day;
         view?.update?.();
         renderChrome();
@@ -3959,7 +4437,7 @@ function Overview() {
         <p class="hero-sub" id="subline">&nbsp;</p>
         <div class="readouts">
           <div class="readout"><span class="readout-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery')}</span><span class="readout-value" id="r-soc">–</span><span class="readout-note" id="r-time"></span><button type="button" class="linkbtn" id="battery-estimate"></button></div>
-          <div class="readout"><span class="readout-label">${t('Power source order')}</span><span class="readout-text" id="r-order">–</span></div>
+          <div class="readout"><span class="readout-label">${t(state.api.readOnly ? 'S-Boost' : 'Power source order')}</span><span class="readout-text" id="r-order">–</span></div>
         </div>
       </div>
       <div class="flow" id="flow" aria-label="${t('Where power is flowing right now')}" role="group">
@@ -4046,24 +4524,28 @@ function Overview() {
       ? t('Lasts about {d}', { d: rt.leftGen })
       : rt?.full ? t('Full in about {d}', { d: rt.fullGen })
       : m.batterySoc >= 99 ? t('Full') : '';
-    $('#battery-estimate').textContent = t(state.prefs.batteryKwh ? 'Edit estimate' : 'Add battery size');
+    $('#battery-estimate').textContent = t(state.devicePrefs.batteryKwh ? 'Edit estimate' : 'Add battery size');
     // Prefer what we read from (or just set on) the inverter, then the reading, then ask once.
-    const prField = state.settings ? findField(state.settings.fields, /output source priority|output priority/i) : null;
-    const pri = prField && state.values[prField.id] !== undefined
-      ? labelOf(prField, state.values[prField.id])
-      : (live.readings || []).find((r) => /output (source )?priority/i.test(r.title))?.val;
-    if (!pri) loadOutputPriority();
-    const def = pri && OUTPUT_CHOICES.find((c) => c.re.test(pri));
-    $('#r-order').innerHTML = pri
-      ? `${esc(def ? t(def.title) : tv(pri))} <a href="#controls">${t('Change')}</a>`
-      : state.priorityTried === 'done'
-        ? `<a href="#controls">${t('See Controls')}</a>`
-        : `<span class="muted">${t('Checking…')}</span>`;
+    if (state.api.readOnly) {
+      $('#r-order').textContent = t('Monitoring only');
+    } else {
+      const prField = state.settings ? findField(state.settings.fields, /output source priority|output priority/i) : null;
+      const pri = prField && state.values[prField.id] !== undefined
+        ? labelOf(prField, state.values[prField.id])
+        : (live.readings || []).find((r) => /output (source )?priority/i.test(r.title))?.val;
+      if (!pri) loadOutputPriority();
+      const def = pri && OUTPUT_CHOICES.find((c) => c.re.test(pri));
+      $('#r-order').innerHTML = pri
+        ? `${esc(def ? t(def.title) : tv(pri))} <a href="#controls">${t('Change')}</a>`
+        : state.priorityTried === 'done'
+          ? `<a href="#controls">${t('See Controls')}</a>`
+          : `<span class="muted">${t('Checking…')}</span>`;
+    }
 
     const gridDown = isNum(m.gridVoltage) && m.gridVoltage < GRID_ON_VOLTS;
     setNode('solar', m.pvPower > TH, valueHTML(m.pvPower), isNum(m.pvVoltage) ? bidi(`${fixed(m.pvVoltage)} V`) : '');
     const gridInfo = [isNum(m.gridVoltage) && `${fixed(m.gridVoltage)} V`, isNum(m.gridFrequency) && `${fixed(m.gridFrequency)} Hz`];
-    setNode('grid', m.gridPower > TH, valueHTML(m.gridPower, { approx: m.gridPowerEstimated }), gridDown ? t('No grid power') : bidi(gridInfo.filter(Boolean).join(', ')));
+    setNode('grid', Math.abs(m.gridPower) > TH, valueHTML(m.gridPower, { approx: m.gridPowerEstimated }), gridDown ? t('No grid power') : m.gridPower < -TH ? t('Exporting to grid') : bidi(gridInfo.filter(Boolean).join(', ')));
     $('#n-grid').dataset.off = String(gridDown);
     setNode('load', m.loadPower > TH, valueHTML(m.loadPower), isNum(m.loadPercent) ? t('{pct} of capacity', { pct: bidi(`${Math.round(m.loadPercent)}%`) }) : '');
     const bp = m.batteryPower;
@@ -4096,7 +4578,7 @@ function Overview() {
     box.innerHTML = `
       <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar generation')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${peak && peak.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: stampTime(peak.t) }) : t(solar === null ? 'Insufficient data' : 'No solar recorded')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home use')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${peakLoad ? t('Peak {p} at {time}', { p: powerText(peakLoad.load), time: stampTime(peakLoad.t) }) : t(home === null ? 'Insufficient data' : 'Since midnight')}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? t('Peak {p} (estimated)', { p: powerText(peakGrid.grid) }) : t(grid === null ? 'Insufficient data' : 'Estimated from readings')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${peakGrid?.grid > TH ? t(state.api.readOnly ? 'Peak {p}' : 'Peak {p} (estimated)', { p: powerText(peakGrid.grid) }) : t(grid === null ? 'Insufficient data' : state.api.readOnly ? 'Since midnight' : 'Estimated from readings')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Self-powered')}</span><span class="stat-value">${share ?? '–'}<small>%</small></span><span class="stat-note">${t(share === null ? 'Insufficient data' : "Of today's use from sun and battery")}</span></div>`;
 
     const key = `${state.today?.date}:${state.todayError}:${pts.length}:${pts.at(-1)?.t}`;
@@ -4173,7 +4655,7 @@ function renderReadings(m) {
       ${kv(t('Charging current'), u(m.chargeCurrent, 'A', 0))}${kv(t('Discharge current'), u(m.dischargeCurrent, 'A', 0))}${st.battery ? kv(t('Status'), pill(st.battery)) : ''}
     </dl></section>
     <section><h3><i class="swatch" style="--c:${C.grid}"></i>${t('Grid')}</h3><dl>
-      ${kv(t(m.gridPowerEstimated ? 'Power (estimated)' : 'Power'), powerText(m.gridPower))}${kv(t('Voltage'), u(m.gridVoltage, 'V'))}${kv(t('Frequency'), u(m.gridFrequency, 'Hz'))}${st.mains ? kv(t('Status'), pill(st.mains)) : ''}
+      ${kv(t(m.gridPowerEstimated ? 'Power (estimated)' : m.gridPower < 0 ? 'Exporting to grid' : 'Power'), powerText(m.gridPower))}${kv(t('Voltage'), u(m.gridVoltage, 'V'))}${kv(t('Frequency'), u(m.gridFrequency, 'Hz'))}${st.mains ? kv(t('Status'), pill(st.mains)) : ''}
     </dl></section>
     <section><h3><i class="swatch" style="--c:${C.load}"></i>${t('Output to home')}</h3><dl>
       ${kv(t('Power'), powerText(m.loadPower))}${kv(t('Apparent power'), isNum(m.loadApparent) ? bidi(`${Math.round(m.loadApparent).toLocaleString('en-US')} VA`) : '–')}${kv(t('Voltage'), u(m.outputVoltage, 'V'))}${kv(t('Frequency'), u(m.outputFrequency, 'Hz'))}
@@ -4274,7 +4756,7 @@ function History(params) {
   $('#h-table').onclick = () => layout.setVisible('table', !layout.isVisible('table'));
   $('#h-csv').onclick = () => {
     if (!data?.points?.length) return toast(t('Nothing to download for this day.'));
-    const head = 'time,solar_w,home_w,grid_w_estimated,battery_soc_pct,battery_v,battery_w,grid_v';
+    const head = `time,solar_w,home_w,grid_w${state.api.readOnly ? '' : '_estimated'},battery_soc_pct,battery_v,battery_w,grid_v`;
     const rows = data.points.map((p) => [p.t.replace('T', ' '), p.pv, p.load, p.grid, p.soc, p.bv, p.bp, p.gv].map((v) => v ?? '').join(','));
     const blob = new Blob([[head, ...rows].join('\n')], { type: 'text/csv' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `inverter-${date}.csv` });
@@ -4329,7 +4811,7 @@ function History(params) {
     $('#h-totals').innerHTML = `
       <div><span class="stat-label"><i class="swatch" style="--c:${C.solar}"></i>${t('Solar generation')}</span><span class="stat-value">${kwh(solar)}<small>kWh</small></span><span class="stat-note">${solar === null ? t('Insufficient data') : peak?.pv > 0 ? t('Peak {p} at {time}', { p: powerText(peak.pv), time: stampTime(peak.t) }) : t('No solar recorded')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.load}"></i>${t('Home use')}</span><span class="stat-value">${kwh(home)}<small>kWh</small></span><span class="stat-note">${t('{n} readings', { n: pts.length })}</span></div>
-      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${t(grid === null ? 'Insufficient data' : 'Estimated')}</span></div>
+      <div><span class="stat-label"><i class="swatch" style="--c:${C.grid}"></i>${t('From grid')}</span><span class="stat-value">${kwh(grid)}<small>kWh</small></span><span class="stat-note">${t(grid === null ? 'Insufficient data' : state.api.readOnly ? 'Since midnight' : 'Estimated')}</span></div>
       <div><span class="stat-label"><i class="swatch" style="--c:${C.battery}"></i>${t('Battery range')}</span><span class="stat-value" dir="ltr">${socs.length ? `${Math.min(...socs)}–${Math.max(...socs)}` : '–'}<small>%</small></span><span class="stat-note">${share === null ? t('Insufficient data') : t('Self-powered {pct}', { pct: bidi(`${share}%`) })}</span></div>`;
     drawTable();
     const noReadings = `<p class="muted">${t('No readings for this day.')}</p>`;
@@ -4370,7 +4852,7 @@ function History(params) {
     $('#h-table').textContent = t(visible ? 'Hide table' : 'Show table');
     if (!visible || !data) return;
     const pts = data.points;
-    $('#h-tbl').innerHTML = pts.length ? `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t('Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
+    $('#h-tbl').innerHTML = pts.length ? `<table><thead><tr><th>${t('Time')}</th><th>${t('Solar')}</th><th>${t('Home')}</th><th>${t(state.api.readOnly ? 'From grid' : 'Grid (est.)')}</th><th>${t('Battery')}</th><th>${t('Battery V')}</th><th>${t('Battery power')}</th></tr></thead><tbody>${pts
       .map((p) => `<tr><td>${stampTime(p.t)}</td><td>${powerText(p.pv)}</td><td>${powerText(p.load)}</td><td>${powerText(p.grid)}</td><td>${isNum(p.soc) ? `${p.soc}%` : '–'}</td><td>${fixed(p.bv)}</td><td dir="ltr">${powerText(p.bp, { signed: true })}</td></tr>`)
       .join('')}</tbody></table>` : `<p class="muted">${t('No readings for this day.')}</p>`;
   }
@@ -4474,7 +4956,7 @@ function HistoryRange(period, date, today, tab = 'history') {
       <span class="stat-note">${coverage(gridHours, hours)}</span></div>
       <div><span class="stat-label">${t('No grid data')}</span><span class="stat-value">${formatHours(timeline.unknown)}</span></div>`;
     if (!isOutages) {
-      $('#hr-totals').innerHTML = energyStat('Solar generation', C.solar, energy.pv) + energyStat('From grid (estimated)', C.grid, energy.grid);
+      $('#hr-totals').innerHTML = energyStat('Solar generation', C.solar, energy.pv) + energyStat(state.api.readOnly ? 'From grid' : 'From grid (estimated)', C.grid, energy.grid);
       $('#hr-grid').innerHTML = gridStats;
       return;
     }
@@ -4502,13 +4984,13 @@ function HistoryRange(period, date, today, tab = 'history') {
     for (const day of pending) {
       status.textContent = t('Loading history ({loaded}/{total} days)…', { loaded: loaded.size, total: dates.length });
       try {
-        const data = await api.day(sn, day);
+        const data = await api.day(sn, day, isOutages ? 'outages' : 'summary');
         if (controller.signal.aborted) return;
         loaded.set(day, data);
       } catch (err) {
         if (controller.signal.aborted) return;
         failure = err;
-        if (err.kind === 'network' || err.kind === 'auth') break;
+        if (err.kind === 'network' || err.kind === 'auth' || err.code === 429) break;
       }
     }
     loading = false;
@@ -4796,6 +5278,7 @@ function Controls() {
     const ok = await confirmDialog({
       title: danger ? t('{name}?', { name }) : t('Change {name}?', { name: getLang() === 'ar' ? name : name.toLowerCase() }),
       body: `
+        <p><strong><bdi>${esc(sn)}</bdi></strong> · <bdi>${esc(api.username || t('Home inverter (demo)'))}</bdi></p>
         ${danger ? '' : `<div class="change"><div><small>${t('Now')}</small><strong>${esc(tv(labelOf(field, from)))}</strong></div><span aria-hidden="true" class="flip-rtl">${ICON.right}</span><div><small>${t('New')}</small><strong>${esc(tv(labelOf(field, key)))}</strong></div></div>`}
         ${note ? `<p>${esc(note)}</p>` : ''}
         ${danger ? `<p><strong>${t('This cannot be undone.')}</strong> ${t('The inverter acts on it straight away.')}</p>` : `<p>${t('The inverter usually picks up the change within a minute.')}</p>`}`,
@@ -4810,6 +5293,7 @@ function Controls() {
     draw();
     try {
       const res = await api.setSetting(sn, field.id, key);
+      if (state.api !== api) return;
       if (!danger) state.values[field.id] = String(key);
       const rb = res.readBack !== null && res.readBack !== undefined ? toKey(field, res.readBack) : null;
       if (!danger && rb !== null && rb !== String(key)) {
@@ -4818,9 +5302,10 @@ function Controls() {
         toast(danger ? t('{name}: done.', { name }) : t('{name} set to {v}.', { name, v: tv(labelOf(field, key)) }), 'ok');
       }
     } catch (err) {
+      if (state.api !== api) return;
       toast(t("{name} wasn't changed. {msg}", { name, msg: err.message }), 'bad');
     } finally {
-      state.pending.delete(field.id);
+      if (state.api === api) state.pending.delete(field.id);
       draw();
     }
   }
@@ -4846,7 +5331,7 @@ function Device() {
     <div class="cols-2">
       <section class="panel" aria-labelledby="dev-title">
         <div class="panel-head"><h2 id="dev-title">${t('Inverter')}</h2></div>
-        ${state.devices.length > 1 ? `<div class="field" style="margin-bottom:12px"><label for="d-pick">${t('Showing')}</label><select class="select" id="d-pick">${state.devices.map((d) => `<option value="${esc(d.sn)}" ${d.sn === state.sn ? 'selected' : ''}>${esc(d.alias)} (${esc(d.sn)})</option>`).join('')}</select></div>` : ''}
+        ${state.api.account ? `<button class="btn" type="button" id="d-pick">${t('Switch inverter')}</button>` : ''}
         <dl id="d-info"></dl>
       </section>
       <section class="panel" aria-labelledby="pref-title">
@@ -4880,7 +5365,7 @@ function Device() {
           </form></details>` : ''}
           <div class="field">
             <label for="p-kwh">${t('Battery size')}</label>
-            <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(p.batteryKwh ?? '')}" placeholder="9.6"><span class="muted">kWh</span></div>
+            <div style="display:flex;gap:8px;align-items:center"><input class="input" id="p-kwh" type="number" min="0.5" max="200" step="0.1" inputmode="decimal" style="width:120px" value="${esc(state.devicePrefs.batteryKwh ?? '')}" placeholder="9.6"><span class="muted">kWh</span></div>
             <span class="hint">${t('For example, 48 V × 200 Ah = 9.6 kWh.')}</span>
           </div>
           <div class="field">
@@ -4898,7 +5383,7 @@ function Device() {
             <span style="font-weight:500">${t('Account')}</span>
             ${state.api.mode === 'demo'
               ? `<span class="hint">${t('You are exploring with simulated data.')}</span><div><button class="btn primary" type="button" id="p-logout">${t('Sign in to your inverter')}</button></div>`
-              : `<span class="hint">${t('Signed in as {u}.', { u: `<strong>${esc(state.api.username)}</strong>` })} ${t(savedAccount()?.remembered ? 'Your login is saved on this device.' : 'Your login is kept only until you close this tab.')}</span><div><button class="btn" type="button" id="p-logout">${t('Sign out')}</button></div>`}
+              : `<span class="hint">${t('Signed in as {u}.', { u: `<strong>${esc(state.api.username)}</strong>` })} ${t(state.api.account.remembered ? 'Your login is saved on this device.' : 'Your login is kept only until you close this tab.')}</span><div class="account-actions"><button type="button" class="btn primary" id="p-add">${t('Add account')}</button><button class="btn" type="button" id="p-logout">${t('Sign out')}</button></div>`}
           </div>
         </div>
       </section>
@@ -4913,9 +5398,9 @@ function Device() {
   $('#p-kwh').onchange = (e) => {
     if (!e.target.reportValidity()) return;
     const v = e.target.valueAsNumber;
-    p.batteryKwh = Number.isFinite(v) && v > 0 ? v : null;
-    savePrefs();
-    toast(p.batteryKwh ? t('Battery size saved: {n} kWh.', { n: p.batteryKwh }) : t('Battery size cleared.'));
+    state.devicePrefs.batteryKwh = Number.isFinite(v) && v > 0 ? v : null;
+    saveInverterPrefs();
+    toast(state.devicePrefs.batteryKwh ? t('Battery size saved: {n} kWh.', { n: state.devicePrefs.batteryKwh }) : t('Battery size cleared.'));
   };
   $('#p-refresh').onchange = (e) => {
     p.refreshSec = Number(e.target.value);
@@ -4925,11 +5410,8 @@ function Device() {
   $('#p-reading-clock')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const hours = $('#p-reading-hours').valueAsNumber;
-    const corrections = { ...p.readingCorrections };
-    if (hours === 0) delete corrections[state.sn];
-    else corrections[state.sn] = hours;
-    p.readingCorrections = corrections;
-    savePrefs();
+    state.devicePrefs.correction = hours;
+    saveInverterPrefs();
     setFreshness();
     if (hours === 0) updateReadingClock(state.api, state.sn, state.live?.time);
     toast(t('Reading clock correction saved.'));
@@ -4965,22 +5447,8 @@ function Device() {
       update();
     };
   });
-  $('#d-pick')?.addEventListener('change', (e) => {
-    state.sn = e.target.value;
-    store.set('wpc.sn', state.sn);
-    state.live = null;
-    state.seenAt = null;
-    resetReadingClock();
-    state.today = null;
-    state.todayError = false;
-    state.yesterday = null;
-    state.settings = null;
-    state.priorityTried = null;
-    state.values = {};
-    const correction = $('#p-reading-hours');
-    if (correction) correction.value = readingCorrection();
-    refresh(true);
-  });
+  $('#d-pick')?.addEventListener('click', showInverters);
+  $('#p-add')?.addEventListener('click', () => addAccount());
   $('#r-search').oninput = () => update();
 
   function update() {
@@ -4998,7 +5466,7 @@ function Device() {
       ['Device code', dev.devcode],
       ['Inverter clock', state.live?.time ? clockDateTime(parseLocal(state.live.time)) : null],
       ['Last new reading', state.seenAt ? t('{time} on this device', { time: clockTime(new Date(state.seenAt)) }) : null],
-      ['Data source', t(state.api.mode === 'demo' ? 'Simulated in this browser' : 'WatchPower cloud')],
+      ['Data source', t(state.api.mode === 'demo' ? 'Simulated in this browser' : state.api.readOnly ? 'S-Boost · CHISAGE ESS' : 'WatchPower cloud')],
     ].filter(([, v]) => v !== undefined && v !== null && v !== '');
     $('#d-info').innerHTML = rows.map(([k, v]) => `<div class="kv"><dt>${esc(t(k))}</dt><dd><bdi dir="auto">${esc(v)}</bdi></dd></div>`).join('');
 
@@ -5013,18 +5481,19 @@ function Device() {
 }
 
 // ---------------------------------------------------------------- login
-function renderLogin({ message = '', username = '' } = {}) {
+function renderLogin({ message = '', previous: prev } = {}) {
   document.body.classList.add('signed-out');
+  window.scrollTo(0, 0);
   syncTopButtons();
   document.querySelector('.tabs').hidden = true;
   $('#freshness').hidden = true;
   $('#exit-demo').hidden = true;
   $('#deviceSub').hidden = false;
   $('#deviceName').textContent = t('Inverter Console');
-  $('#deviceSub').textContent = t('For WatchPower inverters');
+  $('#deviceSub').textContent = 'WatchPower · S-Boost';
   document.title = `${t('Sign in')} | ${t('Inverter Console')}`;
-  const prev = savedAccount();
-  const api = prev?.api && prev.api !== DEFAULT_API ? prev.api : '';
+  const adding = accounts().length > 0;
+  const api = prev?.provider === 'watchpower' && prev.api !== DEFAULT_API ? prev.api : '';
   const label = (key) => `<span data-i18n="${key}">${t(key)}</span>`;
   main.innerHTML = `
     <section class="login panel" aria-labelledby="login-title">
@@ -5034,12 +5503,26 @@ function renderLogin({ message = '', username = '' } = {}) {
       </div>
       <form id="login-form" class="login-card" novalidate>
         <div class="login-head">
-          <h1 id="login-title">${label('Sign in')}</h1>
-          <p class="muted">${label('Use your WatchPower account to continue.')}</p>
+          <h1 id="login-title">${label(adding && !prev ? 'Add account' : 'Sign in')}</h1>
+        </div>
+        <div class="field">
+          <label for="l-provider">${label('Monitoring app')}</label>
+          <select class="select" id="l-provider">
+            <option value="watchpower">WatchPower</option>
+            <option value="sboost" ${prev?.provider === 'sboost' ? 'selected' : ''}>S-Boost · CHISAGE ESS</option>
+          </select>
+        </div>
+        <div class="field" id="l-sboost" hidden>
+          <label for="l-region">${label('Account region')}</label>
+          <select class="select" id="l-region">
+            <option value="Asia">${t('Asia')}</option>
+            <option value="Europe" ${prev?.api === REGIONS.Europe ? 'selected' : ''}>${t('Europe')}</option>
+          </select>
+          <span class="hint">${label('Experimental monitoring only. Choose the region used in S-Boost.')}</span>
         </div>
         <div class="field">
           <label for="l-user">${label('Username')}</label>
-          <input class="input" id="l-user" name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(username || prev?.username || '')}">
+          <input class="input" id="l-user" name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(prev?.username || '')}">
         </div>
         <div class="field">
           <label for="l-pw">${label('Password')}</label>
@@ -5064,8 +5547,8 @@ function renderLogin({ message = '', username = '' } = {}) {
         <div class="netfail" id="l-help" hidden></div>
         <button class="btn primary wide" type="submit" id="l-go">${label('Sign in')}<span class="flip-rtl" aria-hidden="true">${ICON.right}</span></button>
         <div class="or" aria-hidden="true"><span>${label('or')}</span></div>
-        <button class="btn wide" type="button" id="l-demo"><span aria-hidden="true">${ICON.inverter}</span>${label('Explore with demo data')}</button>
-        <p class="login-foot">${ICON.lock}${label('Connects directly to the WatchPower cloud.')}</p>
+        <button class="btn wide" type="button" id="l-alt"><span aria-hidden="true">${ICON.inverter}</span>${label(adding ? 'Back to inverters' : 'Explore with demo data')}</button>
+        <p class="login-foot">${ICON.lock}${label('Connects directly to the selected cloud.')}</p>
       </form>
     </section>`;
   const user = $('#l-user'), pw = $('#l-pw'), err = $('#l-err'), go = $('#l-go');
@@ -5076,35 +5559,54 @@ function renderLogin({ message = '', username = '' } = {}) {
     e.currentTarget.setAttribute('aria-label', t(show ? 'Hide password' : 'Show password'));
     e.currentTarget.classList.toggle('revealed', show);
   };
-  $('#l-demo').onclick = () => {
+  const provider = $('#l-provider'), region = $('#l-region'), alt = $('#l-alt');
+  function updateProvider() {
+    $('#l-sboost').hidden = provider.value !== 'sboost';
+    $('#login-form .advanced').hidden = provider.value === 'sboost';
+  }
+  updateProvider();
+  provider.onchange = () => {
+    updateProvider();
+    pw.value = '';
+    err.textContent = '';
+    $('#l-help').hidden = true;
+  };
+  alt.onclick = () => {
+    if (adding) {
+      if (prev) showInverters();
+      else start(resume());
+      return;
+    }
     setDemo(true);
-    state.api = demo();
-    start();
+    start(demo());
   };
   $('#login-form').onsubmit = async (e) => {
     e.preventDefault();
     err.textContent = '';
-    if (!user.value.trim()) return (err.textContent = t('Enter your WatchPower username.')), user.focus();
+    if (!user.value.trim()) return (err.textContent = t('Enter your username.')), user.focus();
     if (!pw.value) return (err.textContent = t('Enter your password.')), pw.focus();
     if (go.disabled) return;
-    go.disabled = $('#l-demo').disabled = $('#langBtn').disabled = true;
+    go.disabled = provider.disabled = region.disabled = alt.disabled = $('#langBtn').disabled = true;
     go.setAttribute('aria-busy', 'true');
     const caption = $('span', go);
     caption.textContent = t('Signing in…');
     $('#l-help').hidden = true;
-    const slow = setTimeout(() => (caption.textContent = t('Still connecting to the WatchPower cloud…')), 6000);
+    const slow = setTimeout(() => (caption.textContent = t('Still connecting…')), 6000);
     try {
-      state.api = await signIn({ username: user.value, password: pw.value, remember: $('#l-remember').checked, api: $('#l-api').value });
+      const cloud = await signIn({
+        provider: provider.value, region: region.value, username: user.value, password: pw.value,
+        remember: $('#l-remember').checked, api: $('#l-api').value,
+      });
       pw.value = '';
-      await start();
+      await start(cloud);
     } catch (ex) {
       err.textContent = ex.message;
-      if (ex.kind === 'network') {
+      if (ex.kind === 'network' && provider.value === 'watchpower') {
         const help = $('#l-help');
         help.innerHTML = netHelpHTML($('#l-api').value.trim() || DEFAULT_API);
         help.hidden = false;
       }
-      go.disabled = $('#l-demo').disabled = false;
+      go.disabled = provider.disabled = region.disabled = alt.disabled = false;
       go.removeAttribute('aria-busy');
       caption.textContent = t('Sign in');
       (ex.kind === 'auth' && ex.code === 0x0010 ? pw : user).focus();
@@ -5125,9 +5627,12 @@ function netHelpHTML(api) {
     </ul>`;
 }
 
-function showFatal(err) {
-  main.innerHTML = `<section class="panel">${emptyHTML(t("Couldn't connect to your inverter"), err.message, `<div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" type="button" id="f-retry">${t('Try again')}</button><button class="btn" type="button" id="f-out">${t('Sign out')}</button></div>`)}</section>`;
-  $('#f-retry').onclick = () => start();
+function showFatal(err, requested) {
+  const account = state.api.account;
+  const auth = err.kind === 'auth';
+  main.innerHTML = `<section class="panel">${emptyHTML(t("Couldn't connect to your inverter"), err.message, `<div class="account-actions"><button class="btn primary" type="button" id="f-retry">${t(auth ? 'Sign in' : 'Try again')}</button><button class="btn" type="button" id="f-pick">${t('Switch inverter')}</button><button class="btn" type="button" id="f-out">${t('Sign out')}</button></div>`)}</section>`;
+  $('#f-retry').onclick = () => auth ? addAccount(account, err.message) : start(resume(account.id), requested);
+  $('#f-pick').onclick = showInverters;
   $('#f-out').onclick = () => signOut();
   $('#freshness').dataset.state = 'error';
   $('#freshnessText').textContent = t('Offline');
